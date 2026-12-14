@@ -1,0 +1,485 @@
+/* ============================================================
+   アプリ全体の見た目です。
+   色は最初の :root にまとめています（CSS変数）。
+   ここを変えるだけで、アプリ全体の色が変わります。
+   ============================================================ */
+
+:root {
+  --accent: #2f8f5b; /* メインの色（ボタンなど）。練習：ここを #e0702b にするとオレンジになります */
+  --accent-weak: #e3f2e9;
+  --bg: #f5f6f2;
+  --card: #ffffff;
+  --text: #1f2a24;
+  --muted: #66736b;
+  --line: #dfe3dc;
+  --over: #c62828; /* 目安を過ぎた */
+  --today: #e65100; /* 今日まで */
+  --soon: #b7950b; /* もうすぐ */
+  --ok: #2f8f5b; /* まだ余裕 */
+  --warn-bg: #fff8e1;
+  --radius: 12px;
+  /* iPhoneの画面下のバー（ホームインジケーター）に重ならないための余白 */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif;
+  /* iPhoneで文字が勝手に拡大されるのを防ぎます */
+  -webkit-text-size-adjust: 100%;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 560px; /* 画面が広くてもスマホと同じ幅で表示します */
+  margin: 0 auto;
+  padding: 16px 14px calc(88px + var(--safe-bottom));
+}
+
+h1 {
+  font-size: 1.35rem;
+  margin: 4px 0 12px;
+}
+h2 {
+  font-size: 1.1rem;
+  margin: 20px 0 8px;
+}
+h3 {
+  font-size: 1rem;
+  margin: 12px 0 6px;
+}
+p {
+  margin: 6px 0;
+}
+a {
+  color: var(--accent);
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.small {
+  font-size: 0.82rem;
+}
+.error-text {
+  color: var(--over);
+  font-size: 0.9rem;
+}
+
+/* ---------- カード ---------- */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+.card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.stack > * + * {
+  margin-top: 8px;
+}
+
+/* ---------- ボタン ---------- */
+button,
+.btn {
+  font: inherit;
+  /* iPhoneで押しやすいよう、高さを44px以上にしています（Appleの推奨） */
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  -webkit-tap-highlight-color: transparent;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+button.secondary,
+.btn.secondary {
+  background: #fff;
+  color: var(--accent);
+}
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+  padding: 8px 10px;
+}
+button.danger {
+  background: #fff;
+  border-color: var(--over);
+  color: var(--over);
+}
+button.small-btn {
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: 0.88rem;
+}
+.full {
+  width: 100%;
+}
+.btn-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.btn-row > * {
+  flex: 1 1 auto;
+}
+
+/* よく買う食材のボタン（チップ） */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text);
+  border: 1px solid var(--line);
+  font-weight: 500;
+}
+.chip:active {
+  background: var(--accent-weak);
+}
+
+/* ---------- 入力欄 ---------- */
+label {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+input,
+select,
+textarea {
+  font: inherit;
+  /* 16px未満だとiPhoneで入力時に画面が勝手に拡大されるため、16pxにしています */
+  font-size: 16px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+}
+textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.field {
+  margin: 10px 0;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.grid3 {
+  display: grid;
+  grid-template-columns: 2fr 1.3fr 1fr;
+  gap: 8px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 1rem;
+}
+.check input {
+  width: 22px;
+  min-height: 22px;
+  height: 22px;
+}
+
+/* ---------- 期限の色分け ---------- */
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+}
+.badge.over {
+  background: var(--over);
+}
+.badge.today {
+  background: var(--today);
+}
+.badge.soon {
+  background: var(--soon);
+}
+.badge.ok {
+  background: var(--ok);
+}
+.badge.gray {
+  background: #8a948e;
+}
+.item-card.over {
+  border-left: 5px solid var(--over);
+}
+.item-card.today {
+  border-left: 5px solid var(--today);
+}
+.item-card.soon {
+  border-left: 5px solid var(--soon);
+}
+.item-card.ok {
+  border-left: 5px solid var(--ok);
+}
+.item-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+  word-break: break-all;
+}
+
+/* ---------- お知らせ・注意書き ---------- */
+.notice {
+  background: var(--warn-bg);
+  border: 1px solid #f0dc9a;
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-size: 0.86rem;
+  margin: 10px 0;
+}
+.notice.info {
+  background: var(--accent-weak);
+  border-color: #b9dcc7;
+}
+.notice.error {
+  background: #fdecea;
+  border-color: #f3b9b3;
+}
+
+/* ---------- 画面下のメニュー ---------- */
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #fff;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: center;
+  padding-bottom: var(--safe-bottom);
+  z-index: 20;
+}
+.bottom-nav a {
+  flex: 1;
+  max-width: 112px;
+  text-align: center;
+  padding: 6px 0 8px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+.bottom-nav a .icon {
+  font-size: 1.35rem;
+  line-height: 1.3;
+}
+.bottom-nav a.active {
+  color: var(--accent);
+  font-weight: 700;
+}
+.nav-count {
+  position: absolute;
+  top: 2px;
+  right: calc(50% - 22px);
+  background: var(--over);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  padding: 0 5px;
+  line-height: 1.5;
+}
+
+/* ---------- 下から出る小窓（ダイアログ） ---------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.sheet {
+  background: var(--bg);
+  width: 100%;
+  max-width: 560px;
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow-y: auto;
+  border-radius: 16px 16px 0 0;
+  padding: 16px 14px calc(20px + var(--safe-bottom));
+  -webkit-overflow-scrolling: touch;
+}
+.sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.sheet-head h2 {
+  margin: 0;
+}
+
+/* ---------- 画面下に一瞬出るお知らせ（トースト） ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(76px + var(--safe-bottom));
+  background: #26302a;
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 12px;
+  z-index: 60;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: calc(100% - 28px);
+  max-width: 520px;
+  font-size: 0.92rem;
+}
+.toast button {
+  min-height: 36px;
+  background: transparent;
+  border-color: #9fd3b4;
+  color: #9fd3b4;
+  padding: 4px 10px;
+  flex-shrink: 0;
+}
+
+/* ---------- レシピ ---------- */
+.recipe h3 {
+  margin-top: 0;
+}
+.recipe ol {
+  padding-left: 1.3em;
+  margin: 6px 0;
+}
+.recipe ul {
+  padding-left: 1.1em;
+  margin: 6px 0;
+}
+.lack {
+  color: var(--today);
+  font-weight: 600;
+}
+.done-mark {
+  color: var(--ok);
+  font-weight: 700;
+}
+.day-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 22px 0 4px;
+}
+.day-title h2 {
+  margin: 0;
+}
+
+/* 切り替えボタン（お試し／Claude など） */
+.segmented {
+  display: flex;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.segmented button {
+  flex: 1;
+  border: none;
+  border-radius: 0;
+  background: #fff;
+  color: var(--accent);
+}
+.segmented button.on {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* 手順の番号付きの説明 */
+.steps-guide {
+  counter-reset: step;
+  list-style: none;
+  padding: 0;
+}
+.steps-guide li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 34px;
+  margin: 10px 0;
+}
+.steps-guide li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  line-height: 26px;
+  font-size: 0.85rem;
+}
+
+.row-low {
+  background: var(--warn-bg);
+  border-color: #f0dc9a;
+}
+details summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.86rem;
+  min-height: 32px;
+}
+hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 16px 0;
+}
