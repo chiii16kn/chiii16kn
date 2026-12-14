@@ -8,6 +8,7 @@
 // タイルをタップすると、「使った」「編集」ができる小窓が開きます。
 // ============================================================
 
+import { fmtAmount } from "@/lib/amount";
 import Link from "next/link";
 import { useState } from "react";
 import { useStore } from "@/components/StoreProvider";
@@ -15,7 +16,7 @@ import { Disclaimer } from "@/components/Disclaimer";
 import { Sheet } from "@/components/Sheet";
 import { ItemForm } from "@/components/ItemForm";
 import { prioritize, urgencyOf, type PrioritizedItem } from "@/lib/priority";
-import { removeItem, roundAmount, subtract, updateItem } from "@/lib/inventory";
+import { isLeftoverDish, removeItem, roundAmount, subtract, updateItem } from "@/lib/inventory";
 import { formatShort } from "@/lib/dates";
 import { nextRecipe } from "@/lib/planUtils";
 import { foodEmoji } from "@/lib/foodEmoji";
@@ -231,7 +232,7 @@ export default function FridgePage() {
               remove(item, `♻️「${item.name}」を使い切りました！`, "used");
             } else {
               update((d) => ({ ...d, items: d.items.map((x) => (x.id === item.id ? after : x)) }));
-              notify(`「${item.name}」を ${used}${item.unit} 減らしました（残り ${after.amount}${after.unit}）`, () =>
+              notify(`「${item.name}」を ${fmtAmount(used, item.unit)} 減らしました（残り ${fmtAmount(after.amount, after.unit)}）`, () =>
                 update((d) => ({ ...d, items: d.items.map((x) => (x.id === item.id ? item : x)) })),
               );
             }
@@ -246,7 +247,9 @@ export default function FridgePage() {
 function Hero() {
   const { data, today } = useStore();
   const urgent = prioritize(data.items.filter((x) => x.amount > 0), today).filter((p) => p.daysLeft >= 0 && p.daysLeft <= 2);
-  const names = [...new Set(urgent.map((p) => p.item.name))];
+  // 作り置きは「🍱肉じゃが」のように短く出し、レシピ探しには材料（作り置き以外）を使います
+  const names = [...new Set(urgent.map((p) => `${foodEmoji(p.item.name)}${p.item.name.replace("（作り置き）", "")}`))];
+  const ingredient = urgent.find((p) => !isLeftoverDish(p.item))?.item.name;
   const next = data.plan ? nextRecipe(data.plan) : null;
   if (next) {
     return (
@@ -264,7 +267,7 @@ function Hero() {
       <p className="hero-label">{names.length > 0 ? "🔥 早めに使いたい食材" : "今日のごはん、どうしよう？"}</p>
       {names.length > 0 ? (
         <p className="hero-title" style={{ fontSize: "1.2rem" }}>
-          {names.slice(0, 4).map((n) => `${foodEmoji(n)}${n}`).join("　")}
+          {names.slice(0, 4).join("　")}
           {names.length > 4 && ` ほか${names.length - 4}品`}
         </p>
       ) : (
@@ -273,9 +276,9 @@ function Hero() {
       <Link className="btn" href="/suggest">
         ✨ 献立を考える
       </Link>
-      {names.length > 0 && (
-        <Link className="btn secondary" href={`/recipes?ing=${encodeURIComponent(names[0])}`} style={{ marginTop: 8 }}>
-          📖 {names[0]}を使うレシピ
+      {ingredient && (
+        <Link className="btn secondary" href={`/recipes?ing=${encodeURIComponent(ingredient)}`} style={{ marginTop: 8 }}>
+          📖 {ingredient}を使うレシピ
         </Link>
       )}
     </div>
@@ -298,10 +301,7 @@ function Tile({ p, onClick }: { p: PrioritizedItem; onClick: () => void }) {
         {foodEmoji(item.name)}
       </span>
       <span className="tile-name">{item.name}</span>
-      <span className="tile-amount">
-        {item.amount}
-        {item.unit}
-      </span>
+      <span className="tile-amount">{fmtAmount(item.amount, item.unit)}</span>
       <span className="tile-days">{daysText(daysLeft)}</span>
       {item.memo && <span className="tile-memo">📝{item.memo}</span>}
     </button>
@@ -365,10 +365,7 @@ function ItemSheet({
           {foodEmoji(item.name)}
         </div>
         <h2 style={{ margin: "2px 0" }}>{item.name}</h2>
-        <div className="sheet-amount">
-          {item.amount}
-          {item.unit}
-        </div>
+        <div className="sheet-amount">{fmtAmount(item.amount, item.unit)}</div>
         <p className="muted small">
           目安 {formatShort(expiry.date)}（{daysText(daysLeft)}）・買って{daysSincePurchase}日
         </p>

@@ -175,13 +175,9 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
   );
 }
 
-/** 量の表示：0.5 → 1/2 のように読みやすくします */
-export function fmtAmount(amount: number | null, unit: string): string {
-  if (amount === null) return unit || "適量";
-  const frac: Record<string, string> = { "0.25": "1/4", "0.5": "1/2", "0.75": "3/4", "0.33": "1/3" };
-  const s = frac[String(amount)] ?? String(amount);
-  return `${s}${unit}`;
-}
+/** 量の表示は lib/amount.ts にまとめました（ほかの画面からも使えるよう、ここからも出しておきます） */
+import { fmtAmount } from "@/lib/amount";
+export { fmtAmount };
 
 function RecipeCard({
   recipe,

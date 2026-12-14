@@ -1359,3 +1359,43 @@ h3.aisle {
   white-space: nowrap;
   flex: none;
 }
+
+/* 食材の一覧（カタログ）：小さめのタイルを4列で */
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.catalog-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 84px;
+  padding: 8px 2px;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 1.8rem;
+  font-weight: 400;
+}
+.catalog-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.catalog-count {
+  top: 4px;
+  right: 6px;
+  font-size: 0.75rem;
+}
+
+/* 作りすぎた料理（作り置き）の質問 */
+.card.leftover {
+  background: var(--lavender);
+}

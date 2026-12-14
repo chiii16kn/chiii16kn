@@ -5,7 +5,7 @@
 //   3. 余りを整理する（残量の修正、メモ、使い切った物を外す）
 // ============================================================
 
-import { convertAmount, applyUsages, removeItem, roundAmount, type Usage } from "./inventory";
+import { convertAmount, applyUsages, isLeftoverDish, removeItem, roundAmount, type Usage } from "./inventory";
 import { sameIngredient } from "./normalize";
 import { prioritize } from "./priority";
 import { isUntracked } from "./planUtils";
@@ -33,7 +33,8 @@ export interface UsageDraft {
  * ・単位が違って換算できないときは量を空にして、入力をお願いします
  */
 export function draftUsages(recipe: Recipe, items: Ingredient[], today: DateString): UsageDraft[] {
-  const ordered = prioritize(items.filter((x) => x.amount > 0), today).map((p) => p.item);
+  // 作り置き（料理の残り）は材料として引きません
+  const ordered = prioritize(items.filter((x) => x.amount > 0 && !isLeftoverDish(x)), today).map((p) => p.item);
   return recipe.ingredients
     .filter((ing) => !isUntracked(ing))
     .map((ing) => {

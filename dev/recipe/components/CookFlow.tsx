@@ -10,6 +10,7 @@ import { Sheet } from "./Sheet";
 import { useStore } from "./StoreProvider";
 import { fmtAmount } from "./PlanView";
 import { applyCook, applyTidy, draftUsages, type TidyEdit } from "@/lib/cook";
+import { leftoverDish } from "@/lib/inventory";
 import { foodEmoji } from "@/lib/foodEmoji";
 import type { Recipe } from "@/lib/types";
 
@@ -25,7 +26,7 @@ export function CookFlow({ recipe, onClose }: { recipe: Recipe; onClose: () => v
 
   // ---------- 段階2：余りの整理 ----------
   if (touched) {
-    return <TidyStep itemIds={touched} onClose={onClose} />;
+    return <TidyStep itemIds={touched} recipeName={recipe.name} onClose={onClose} />;
   }
 
   // ---------- 段階1：使う量の確認 ----------
@@ -37,12 +38,17 @@ export function CookFlow({ recipe, onClose }: { recipe: Recipe; onClose: () => v
     }
     setError(null);
     // 先に結果を計算しておき、同じ結果でデータを書き換えます（整理する食材を画面にも使うため）
+    const before = data;
     const result = applyCook(data, recipe, parsed, today);
     update(() => result.data);
     const usedUp = result.usedUp.length ? `（${result.usedUp.join("・")}は使い切りました♻️）` : "";
-    notify(`🎉「${recipe.name}」を作りました！${usedUp}`);
-    if (result.touchedIds.length === 0) onClose();
-    else setTouched(result.touchedIds);
+    // 押し間違えたときのために、数秒間は「取り消す」で作る前に戻せます
+    notify(`🎉「${recipe.name}」を作りました！${usedUp}`, () => {
+      update(() => before);
+      onClose();
+    });
+    // 残りの整理（と、作りすぎた分の作り置き）へ進みます
+    setTouched(result.touchedIds);
   }
 
   return (
@@ -67,8 +73,7 @@ export function CookFlow({ recipe, onClose }: { recipe: Recipe; onClose: () => v
                 >
                   {d.candidates.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}（{c.amount}
-                      {c.unit}・{c.purchasedOn}に購入）
+                      {c.name}（{fmtAmount(c.amount, c.unit)}・{c.purchasedOn}に購入）
                     </option>
                   ))}
                   <option value="">在庫から引かない</option>
@@ -110,8 +115,9 @@ export function CookFlow({ recipe, onClose }: { recipe: Recipe; onClose: () => v
 }
 
 /** 段階2：余りの整理 */
-function TidyStep({ itemIds, onClose }: { itemIds: string[]; onClose: () => void }) {
+function TidyStep({ itemIds, recipeName, onClose }: { itemIds: string[]; recipeName: string; onClose: () => void }) {
   const { data, update, today, notify } = useStore();
+  const [leftover, setLeftover] = useState(0);
   const items = data.items.filter((x) => itemIds.includes(x.id));
   const [edits, setEdits] = useState<(Omit<TidyEdit, "amount"> & { amount: string; name: string; unit: string })[]>(() =>
     items.map((x) => ({ itemId: x.id, name: x.name, unit: x.unit, amount: String(x.amount), memo: x.memo, status: "keep" as const })),
@@ -131,13 +137,57 @@ function TidyStep({ itemIds, onClose }: { itemIds: string[]; onClose: () => void
   const set = (i: number, patch: Partial<(typeof edits)[number]>) => setEdits(edits.map((e, j) => (j === i ? { ...e, ...patch } : e)));
   const STATUS = [
     { v: "keep", label: "まだある" },
-    { v: "used", label: "♻️ 使い切った" },
-    { v: "wasted", label: "🗑 捨てた" },
+    { v: "used", label: "使い切った" },
+    { v: "wasted", label: "捨てた" },
   ] as const;
+
+  /** 作りすぎた料理を「作り置き」として冷蔵庫に入れます（期限の目安は2日） */
+  function keepLeftover(n: number) {
+    const item = leftoverDish(recipeName, n, today);
+    update((d) => ({ ...d, items: [...d.items, item] }));
+    setLeftover(n);
+    notify(`🍱「${recipeName}」の残り ${n}食分を冷蔵庫に入れました（2日以内に）`, () => {
+      update((d) => ({ ...d, items: d.items.filter((x) => x.id !== item.id) }));
+      setLeftover(0);
+    });
+  }
+
+  const leftoverBox = (
+    <div className="card leftover">
+      <strong>🍱 作りすぎて残った？</strong>
+      {leftover > 0 ? (
+        <p className="small" style={{ margin: "6px 0 0" }}>
+          {leftover}食分を「作り置き」として冷蔵庫に入れました。冷蔵庫の「早めに使う」に出ます。
+        </p>
+      ) : (
+        <div className="chips" style={{ marginTop: 8 }}>
+          {[1, 2, 3].map((n) => (
+            <button key={n} type="button" className="chip small-btn" onClick={() => keepLeftover(n)}>
+              {n}食分 残った
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  // 整理する食材がない（全部使い切った・量の分からない物だけ）ときは、作り置きだけ聞きます
+  if (edits.length === 0) {
+    return (
+      <Sheet title="おつかれさまでした！" onClose={onClose}>
+        <p className="small">使った食材は冷蔵庫から引きました。</p>
+        {leftoverBox}
+        <button className="full" onClick={onClose}>
+          閉じる
+        </button>
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet title="残りはどうなった？" onClose={onClose}>
       <p className="small">使った分を冷蔵庫から引きました。残りを確かめてください。冷凍した物は「冷凍した」を押すと、期限の目安が延びます。</p>
+      {leftoverBox}
       {edits.map((e, i) => (
         <div className="card" key={e.itemId}>
           <div className="card-row">

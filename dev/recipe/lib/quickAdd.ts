@@ -5,8 +5,8 @@
 // 入力の手間を減らして、登録を続けやすくするための工夫です。
 // ============================================================
 
-import { FOOD_TABLE } from "./foodData";
-import { canonicalName } from "./normalize";
+import { FOOD_TABLE, type FoodInfo } from "./foodData";
+import { basicNormalize, canonicalName, sameIngredient } from "./normalize";
 import type { AppData, BuyStat } from "./types";
 
 export interface QuickCandidate {
@@ -43,4 +43,16 @@ export function recordBuy(
 ): AppData["buyStats"] {
   const prev: BuyStat | undefined = buyStats[name];
   return { ...buyStats, [name]: { count: (prev?.count ?? 0) + 1, amount, unit } };
+}
+
+/**
+ * 食材の一覧（カタログ）から探します。
+ * ・分類（野菜・肉…）で絞り込めます（"すべて" なら絞り込まない）
+ * ・ひらがな・カタカナ・別名でも見つかります（「たまねぎ」「タマネギ」→ 玉ねぎ）
+ */
+export function searchCatalog(query: string, category = "すべて"): FoodInfo[] {
+  const q = basicNormalize(query);
+  return FOOD_TABLE.filter((f) => category === "すべて" || f.category === category).filter(
+    (f) => !q || basicNormalize(f.name).includes(q) || sameIngredient(f.name, query),
+  );
 }

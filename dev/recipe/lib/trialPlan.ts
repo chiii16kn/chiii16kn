@@ -19,7 +19,7 @@
 // ============================================================
 
 import { addDays, diffDays } from "./dates";
-import { convertAmount, roundAmount } from "./inventory";
+import { convertAmount, isLeftoverDish, roundAmount } from "./inventory";
 import { sameIngredient } from "./normalize";
 import { prioritize } from "./priority";
 import { avoidedIn, isUntracked } from "./planUtils";
@@ -77,7 +77,8 @@ export function buildTrialPlan(
   const ordered = prioritize(data.items, today).filter((p) => p.item.amount > 0);
   const expired = ordered.filter((p) => p.daysLeft < 0).map((p) => p.item.name);
   const sim: SimStock[] = ordered
-    .filter((p) => p.daysLeft >= 0)
+    // 作り置き（料理の残り）は材料にしないので外します
+    .filter((p) => p.daysLeft >= 0 && !isLeftoverDish(p.item))
     .map((p) => ({ name: p.item.name, amount: p.item.amount, unit: p.item.unit, expiry: p.expiry.date, usedInPlan: false, orig: p.item.amount }));
 
   const chosen = new Set<string>();

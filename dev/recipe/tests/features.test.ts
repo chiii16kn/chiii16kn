@@ -306,3 +306,74 @@ describe("古いデータ・バックアップとの互換", () => {
     expect(r.ok && r.data.saved[0].name).toBe("A");
   });
 });
+
+// ------------------------------------------------------------
+// 1回目の見直しで足した機能
+// ------------------------------------------------------------
+import { fmtAmount, fmtNumber } from "@/lib/amount";
+import { searchCatalog } from "@/lib/quickAdd";
+import { findStock, isLeftoverDish, leftoverDish } from "@/lib/inventory";
+import { draftUsages } from "@/lib/cook";
+import { prioritize } from "@/lib/priority";
+
+describe("量の表示", () => {
+  it("1/2 のような分数で見せる", () => {
+    expect(fmtAmount(0.5, "本")).toBe("1/2本");
+    expect(fmtAmount(1.5, "玉")).toBe("1と1/2玉");
+    expect(fmtAmount(0.3333, "個")).toBe("1/3個");
+    expect(fmtAmount(0.25, "株")).toBe("1/4株");
+    expect(fmtAmount(3, "個")).toBe("3個");
+    expect(fmtAmount(null, "少々")).toBe("少々");
+  });
+  it("g・ml は分数にしない。計算の誤差（0.1+0.2）は丸める", () => {
+    expect(fmtAmount(0.5, "g")).toBe("0.5g");
+    expect(fmtAmount(150.04, "ml")).toBe("150ml");
+    expect(fmtNumber(0.1 + 0.2, "本")).toBe("0.3");
+  });
+});
+
+describe("食材カタログの検索", () => {
+  it("ひらがな・別名でも見つかる", () => {
+    expect(searchCatalog("こまつな").map((f) => f.name)).toContain("小松菜");
+    expect(searchCatalog("シーチキン").map((f) => f.name)).toContain("ツナ缶");
+    expect(searchCatalog("たまご").map((f) => f.name)).toContain("卵");
+  });
+  it("空の検索ではカテゴリの物がそろって出る", () => {
+    const all = searchCatalog("");
+    expect(all.length).toBe(FOOD_TABLE.length);
+    const veg = searchCatalog("", "野菜");
+    expect(veg.length).toBeGreaterThan(5);
+    expect(veg.every((f) => f.category === "野菜")).toBe(true);
+  });
+});
+
+describe("作り置き（作った料理の残り）", () => {
+  const dish = leftoverDish("肉じゃが", 2, TODAY);
+  it("2日の目安で、作り置きとして入る", () => {
+    expect(dish.name).toBe("肉じゃが（作り置き）");
+    expect(dish.unit).toBe("食分");
+    expect(dish.amount).toBe(2);
+    expect(isLeftoverDish(dish)).toBe(true);
+    expect(prioritize([dish], TODAY)[0].daysLeft).toBe(2);
+    expect(isLeftoverDish(createItem({ name: "じゃがいも", amount: 3, unit: "個", purchasedOn: TODAY }))).toBe(false);
+  });
+  it("レシピの材料として在庫から引かれない", () => {
+    const items = [dish, stock("じゃがいも", 3, "個", 5)];
+    expect(findStock(items, "じゃがいも").map((x) => x.name)).toEqual(["じゃがいも"]);
+    const recipe: Recipe = { id: "r", name: "じゃがバター", minutes: 10, ingredients: [{ name: "じゃがいも", amount: 1, unit: "個" }], steps: ["焼く"], why: "" };
+    const drafts = draftUsages(recipe, items, TODAY);
+    expect(drafts.every((d) => d.candidates.every((c) => !isLeftoverDish(c)))).toBe(true);
+  });
+  it("見本の献立の材料にならず、「献立に入っていません」にも出ない", () => {
+    const d = withItems([leftoverDish("鮭のムニエル", 1, TODAY), stock("キャベツ", 1, "玉", 5)]);
+    const plan = buildTrialPlan(d, TODAY, { days: 2, perDay: 1, allowShopping: true });
+    expect(allRecipes(plan).every((r) => r.ingredients.every((i) => !/作り置き/.test(i.name)))).toBe(true);
+    expect(unusedUrgent(plan, d.items, TODAY)).toEqual([]);
+  });
+  it("Claudeへの文に「作り置きがあります」と書く（必ず使う には入れない）", () => {
+    const d = withItems([leftoverDish("カレーライス", 2, TODAY)]);
+    const text = buildRecipePrompt(d, TODAY, { days: 3, perDay: 1, allowShopping: true, extra: "" });
+    expect(text).toMatch(/【作り置きがあります】カレーライス（作り置き）/);
+    expect(text).not.toMatch(/【必ず使う：期限が近い】[^\n]*作り置き/);
+  });
+});

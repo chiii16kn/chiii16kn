@@ -5,7 +5,7 @@
 // ・買い足しリストをまとめる
 // ============================================================
 
-import { convertAmount, findStock, roundAmount } from "./inventory";
+import { convertAmount, findStock, isLeftoverDish, roundAmount } from "./inventory";
 import { findFood } from "./foodData";
 import { includesIngredient, sameIngredient } from "./normalize";
 import { prioritize } from "./priority";
@@ -141,7 +141,7 @@ export function unusedUrgent(plan: Plan, items: Ingredient[], today: string): st
   const left = allRecipes(plan).filter((r) => !plan.doneRecipeIds.includes(r.id));
   const out: string[] = [];
   for (const p of prioritize(items.filter((x) => x.amount > 0), today)) {
-    if (p.daysLeft < 0 || p.daysLeft > 2) continue;
+    if (p.daysLeft < 0 || p.daysLeft > 2 || isLeftoverDish(p.item)) continue;
     const used = left.some((r) => r.ingredients.some((i) => sameIngredient(i.name, p.item.name)));
     if (!used && !out.some((n) => sameIngredient(n, p.item.name))) out.push(p.item.name);
   }

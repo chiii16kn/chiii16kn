@@ -27,22 +27,27 @@ export interface ItemFormValues {
 
 interface Props {
   initial?: Ingredient;
+  /** 新しく入れるときに、最初から入れておく食材名（食材の一覧で見つからなかった名前など） */
+  initialName?: string;
   today: string;
   submitLabel: string;
   onSubmit: (values: ItemFormValues) => void;
   onDelete?: () => void;
 }
 
-export function ItemForm({ initial, today, submitLabel, onSubmit, onDelete }: Props) {
+export function ItemForm({ initial, initialName, today, submitLabel, onSubmit, onDelete }: Props) {
+  // 名前が最初から決まっているときは、食材表から量・単位・日数も入れておきます
+  const seedFood = !initial && initialName ? findFood(initialName) : null;
+  const seedDays = !initial && initialName ? autoBaseDays(initialName) : null;
   // 数の入力欄は、途中で空にできるように文字列で持ちます
-  const [name, setName] = useState(initial?.name ?? "");
-  const [amount, setAmount] = useState(initial ? String(initial.amount) : "");
-  const [unit, setUnit] = useState(initial?.unit ?? "個");
+  const [name, setName] = useState(initial?.name ?? initialName ?? "");
+  const [amount, setAmount] = useState(initial ? String(initial.amount) : seedFood ? String(seedFood.amount) : "");
+  const [unit, setUnit] = useState(initial?.unit ?? seedFood?.unit ?? "個");
   const [count, setCount] = useState(initial?.count != null ? String(initial.count) : "");
   const [purchasedOn, setPurchasedOn] = useState(initial?.purchasedOn ?? today);
   const [memo, setMemo] = useState(initial?.memo ?? "");
-  const [baseDays, setBaseDays] = useState(String(initial?.baseDays ?? 3));
-  const [daysSource, setDaysSource] = useState<Ingredient["baseDaysSource"]>(initial?.baseDaysSource ?? "default");
+  const [baseDays, setBaseDays] = useState(String(initial?.baseDays ?? seedDays?.days ?? 3));
+  const [daysSource, setDaysSource] = useState<Ingredient["baseDaysSource"]>(initial?.baseDaysSource ?? seedDays?.source ?? "default");
   const [useManualDate, setUseManualDate] = useState(Boolean(initial?.expiryManual));
   const [expiryManual, setExpiryManual] = useState(initial?.expiryManual ?? today);
   // 量と単位を自分で触ったか（触っていなければ、食材名に合わせて自動で入れ直します）

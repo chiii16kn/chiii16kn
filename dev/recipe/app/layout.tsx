@@ -7,6 +7,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { StoreProvider } from "@/components/StoreProvider";
 import { BottomNav } from "@/components/BottomNav";
+import { OfflineReady } from "@/components/OfflineReady";
 
 export const metadata: Metadata = {
   title: "めぐるごはん",
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <StoreProvider>
           <main>{children}</main>
           <BottomNav />
+          <OfflineReady />
         </StoreProvider>
       </body>
     </html>

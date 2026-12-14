@@ -17,6 +17,7 @@ import { Sheet } from "@/components/Sheet";
 import { SAMPLE_RECIPES } from "@/lib/sampleRecipes";
 import { adaptRecipe, matchRecipe, recipeUses, type StockRow } from "@/lib/recipeMatch";
 import { prioritize } from "@/lib/priority";
+import { isLeftoverDish } from "@/lib/inventory";
 import { avoidedIn } from "@/lib/planUtils";
 import { basicNormalize, sameIngredient } from "@/lib/normalize";
 import { foodEmoji } from "@/lib/foodEmoji";
@@ -44,10 +45,10 @@ export default function RecipesPage() {
   // 在庫（目安を過ぎた物は使わない）を、期限の近い順に
   const ordered = useMemo(() => prioritize(data.items.filter((x) => x.amount > 0), today), [data.items, today]);
   const rows: StockRow[] = useMemo(
-    () => ordered.filter((p) => p.daysLeft >= 0).map((p) => ({ name: p.item.name, amount: p.item.amount, unit: p.item.unit, expiry: p.expiry.date })),
+    () => ordered.filter((p) => p.daysLeft >= 0 && !isLeftoverDish(p.item)).map((p) => ({ name: p.item.name, amount: p.item.amount, unit: p.item.unit, expiry: p.expiry.date })),
     [ordered],
   );
-  const urgent = [...new Set(ordered.filter((p) => p.daysLeft >= 0 && p.daysLeft <= 2).map((p) => p.item.name))];
+  const urgent = [...new Set(ordered.filter((p) => p.daysLeft >= 0 && p.daysLeft <= 2 && !isLeftoverDish(p.item)).map((p) => p.item.name))];
 
   // 見本＋保存したレシピ（同じ id は1つに）。苦手・アレルギーの食材を含む物は外します
   const library = useMemo(() => {
