@@ -36,6 +36,8 @@ export interface TrialOptions {
   perDay: number;
   /** 買い足しをしてよいか */
   allowShopping: boolean;
+  /** 「作り直す」のとき、前の献立のレシピ（id）。少し点を下げて、別のレシピが出やすくします */
+  avoid?: string[];
 }
 
 /** 「紙の冷蔵庫」の1行 */
@@ -101,6 +103,7 @@ export function buildTrialPlan(
         let score = scoreRecipe(r, sim, dayDate, opts.allowShopping, fresh);
         if (score === null) continue; // 買い足しなしでは作れない
         if (recentNames.includes(r.name)) score -= 1.5;
+        if (opts.avoid?.includes(base.id)) score -= 2;
         if (slot > 0) score += kindBonus(dayRecipes[0].kind, r.kind);
         const pick = { r, swaps, score };
         if (!best || score > best.score) best = pick;

@@ -484,3 +484,51 @@ describe("ダークモードの色", () => {
     expect(rest).not.toMatch(/background:\s*#fff\b/i);
   });
 });
+
+// ------------------------------------------------------------
+// 4回目の見直し：見本レシピを増やした（約110品）。データの質を確かめる
+// ------------------------------------------------------------
+describe("見本レシピのデータの質", () => {
+  const unitOf = (name: string) => FOOD_TABLE.find((f) => f.name === name)?.unit;
+  it("100品以上あり、名前と id が重ならない", () => {
+    expect(SAMPLE_RECIPES.length).toBeGreaterThanOrEqual(100);
+    expect(new Set(SAMPLE_RECIPES.map((r) => r.name)).size).toBe(SAMPLE_RECIPES.length);
+    expect(new Set(SAMPLE_RECIPES.map((r) => r.id)).size).toBe(SAMPLE_RECIPES.length);
+  });
+  it("どのレシピも種類・時間・2〜5の手順がある", () => {
+    for (const r of SAMPLE_RECIPES) {
+      expect(r.kind, r.name).toBeDefined();
+      expect(r.minutes, r.name).toBeGreaterThan(0);
+      expect(r.steps.length, r.name).toBeGreaterThanOrEqual(2);
+      expect(r.steps.length, r.name).toBeLessThanOrEqual(5);
+    }
+  });
+  it("量のある材料は、食材表と同じ単位（在庫から引くときに換算がいらない）", () => {
+    const bad: string[] = [];
+    for (const r of SAMPLE_RECIPES)
+      for (const i of r.ingredients) {
+        const u = unitOf(i.name);
+        if (i.amount !== null && u && u !== i.unit) bad.push(`${r.name}：${i.name} ${i.unit}（表は${u}）`);
+      }
+    expect(bad).toEqual([]);
+  });
+  it("食材表のほとんどの食材に、2品以上のレシピがある（同じレシピばかりにならない）", () => {
+    const few = FOOD_TABLE.filter((f) => SAMPLE_RECIPES.filter((r) => recipeUses(r, f.name)).length < 2).map((f) => f.name);
+    expect(few.filter((n) => !["刺身", "生姜", "にんにく"].includes(n))).toEqual([]);
+  });
+});
+
+describe("お試しの献立の作り直し", () => {
+  it("作り直すと、前と違うレシピが入る（早めに使う食材はやはり使う）", () => {
+    const d = withItems([stock("小松菜", 1, "束", 1), stock("キャベツ", 1, "玉", 5), stock("卵", 10, "個", 10), stock("豚こま肉", 300, "g", 2), stock("玉ねぎ", 3, "個", 10)]);
+    const opts = { days: 3, perDay: 1, allowShopping: false };
+    const first = buildTrialPlan(d, TODAY, opts);
+    const again = buildTrialPlan(d, TODAY, opts);
+    expect(allRecipes(again).map((r) => r.name)).toEqual(allRecipes(first).map((r) => r.name)); // 同じ条件なら同じ
+    const firstIds = allRecipes(first).map((r) => baseId(r.id));
+    const remade = buildTrialPlan(d, TODAY, { ...opts, avoid: firstIds });
+    const remadeIds = allRecipes(remade).map((r) => baseId(r.id));
+    expect(remadeIds.some((id) => !firstIds.includes(id))).toBe(true);
+    expect(allRecipes(remade).some((r) => r.ingredients.some((i) => i.name === "小松菜"))).toBe(true);
+  });
+});

@@ -20,7 +20,8 @@ import { SAMPLE_RECIPES } from "@/lib/sampleRecipes";
 import { buildRecipePrompt } from "@/lib/prompts";
 import { parsePlanResponse } from "@/lib/planParse";
 import { servingsOf, tagPlanServings } from "@/lib/servings";
-import { mergeShopping, nextRecipe, removeAvoided, type Missing } from "@/lib/planUtils";
+import { allRecipes, mergeShopping, nextRecipe, removeAvoided, type Missing } from "@/lib/planUtils";
+import { baseId } from "@/lib/myRecipes";
 import { newId } from "@/lib/ids";
 import type { Plan, Recipe } from "@/lib/types";
 
@@ -151,7 +152,9 @@ export default function SuggestPage() {
           <button
             className="choice peach"
             onClick={() => {
-              const p = buildTrialPlan(data, today, { days, perDay, allowShopping });
+              // 作り直すときは、前の献立のレシピを出にくくして、別の組み合わせを提案します
+              const avoid = plan ? allRecipes(plan).map((r) => baseId(r.id)) : [];
+              const p = buildTrialPlan(data, today, { days, perDay, allowShopping, avoid });
               // 条件に合うレシピがなかったときは、理由を表示して終わります
               if (p.days.length === 0) return setWarnings([p.comment]);
               if (savePlan(p)) notify("🎲 献立を作りました");
