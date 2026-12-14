@@ -583,3 +583,38 @@ describe("献立を送る文", () => {
     if (plan.shopping.length) expect(text).toContain("🛒 買い足す物");
   });
 });
+
+// ------------------------------------------------------------
+// 6回目の見直し：見本の冷蔵庫で試す
+// ------------------------------------------------------------
+import { demoData, endDemo, hasDemoItems } from "@/lib/demo";
+
+describe("見本の冷蔵庫", () => {
+  const base = { ...emptyData(), settings: { dislikes: ["セロリ"], allergies: [] }, history: [{ id: "h", date: "2026-12-01", recipeName: "親子丼", ingredients: [] }] };
+  const demo = demoData(TODAY, base);
+  it("期限が近い食材を含む見本が入り、設定・記録は引きつぐ", () => {
+    expect(hasDemoItems(demo)).toBe(true);
+    expect(demo.items.length).toBeGreaterThanOrEqual(8);
+    expect(demo.settings.dislikes).toEqual(["セロリ"]);
+    const urgent = prioritize(demo.items, TODAY).filter((p) => p.daysLeft <= 2).map((p) => p.item.name);
+    expect(urgent).toEqual(expect.arrayContaining(["小松菜", "鶏もも肉", "もやし"]));
+  });
+  it("見本でお試しの献立を作ると、期限の近い食材を使う（アプリの良さがすぐ分かる）", () => {
+    // 献立の画面の最初の設定（3日・1日1品・買い物してもいい）と、買い物なしの両方で確かめます
+    for (const allowShopping of [true, false]) {
+      const plan = buildTrialPlan(demo, TODAY, { days: 3, perDay: 1, allowShopping });
+      const used = allRecipes(plan).flatMap((r) => r.ingredients.map((i) => i.name));
+      expect(used).toEqual(expect.arrayContaining(["小松菜", "鶏もも肉", "もやし"]));
+      expect(unusedUrgent(plan, demo.items, TODAY)).toEqual([]); // 「入っていません」の注意が出ない
+    }
+  });
+  it("終えると元に戻る。見本の間に自分で入れた食材は残し、見本・作り置きは消す", () => {
+    const mine = createItem({ name: "トマト", amount: 2, unit: "個", purchasedOn: TODAY });
+    const during = { ...demo, items: [...demo.items, mine, leftoverDish("肉じゃが", 1, TODAY)], history: [...demo.history, { id: "x", date: TODAY, recipeName: "見本で作った", ingredients: [] }] };
+    const after = endDemo(during, base);
+    expect(after.items.map((x) => x.name)).toEqual(["トマト"]);
+    expect(after.history.map((m) => m.recipeName)).toEqual(["親子丼"]);
+    expect(hasDemoItems(after)).toBe(false);
+    expect(endDemo(during, null).items.map((x) => x.name)).toEqual(["トマト"]);
+  });
+});

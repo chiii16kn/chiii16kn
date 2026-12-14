@@ -8,6 +8,7 @@ import "./globals.css";
 import { StoreProvider } from "@/components/StoreProvider";
 import { BottomNav } from "@/components/BottomNav";
 import { OfflineReady } from "@/components/OfflineReady";
+import { DemoBanner } from "@/components/DemoMode";
 
 export const metadata: Metadata = {
   title: "めぐるごはん",
@@ -33,7 +34,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ja">
       <body>
         <StoreProvider>
-          <main>{children}</main>
+          <main>
+            <DemoBanner />
+            {children}
+          </main>
           <BottomNav />
           <OfflineReady />
         </StoreProvider>

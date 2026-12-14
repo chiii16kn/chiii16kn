@@ -1496,3 +1496,14 @@ button.tip-close {
 .money-sub {
   margin: 4px 0 0;
 }
+
+/* 見本の冷蔵庫を表示中の帯 */
+.demo-banner {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.demo-banner button {
+  flex-shrink: 0;
+}

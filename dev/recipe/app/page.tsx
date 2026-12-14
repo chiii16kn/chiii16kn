@@ -8,6 +8,7 @@
 // タイルをタップすると、「使った」「編集」ができる小窓が開きます。
 // ============================================================
 
+import { DemoStartButton } from "@/components/DemoMode";
 import { estimateValue } from "@/lib/money";
 import { InstallTip } from "@/components/KeepSafe";
 import { fmtAmount } from "@/lib/amount";
@@ -110,6 +111,7 @@ export default function FridgePage() {
           <Link className="btn full" href="/add" style={{ marginTop: 6 }}>
             ＋ 食材を入れてはじめる
           </Link>
+          <DemoStartButton />
           <ol className="welcome-steps">
             <li>
               <strong>食材を入れる</strong>

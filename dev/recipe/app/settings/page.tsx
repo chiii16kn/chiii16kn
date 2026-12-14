@@ -6,6 +6,7 @@
 // ・データをすべて消す
 // ============================================================
 
+import { DEMO_BACKUP_KEY } from "@/lib/demo";
 import { servingsOf } from "@/lib/servings";
 import { formatShort } from "@/lib/dates";
 import { useRef, useState } from "react";
@@ -153,6 +154,9 @@ export default function SettingsPage() {
             if (!window.confirm("すべてのデータを消します。よろしいですか？（数秒間は取り消せます）")) return;
             const before = data;
             update(() => emptyData());
+            // 見本の途中だった場合も、見本を終えた状態にします
+            localStorage.removeItem(DEMO_BACKUP_KEY);
+            window.dispatchEvent(new Event("meguru-demo"));
             notify("すべてのデータを消しました", () => update(() => before));
           }}
         >
