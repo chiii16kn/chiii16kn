@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "冷蔵庫の食材を期限の近い順に使い切るための、レシピ提案アプリ",
     start_url: "/",
     display: "standalone", // ブラウザのアドレス欄を出さず、アプリのように表示します
-    background_color: "#f5f6f2",
-    theme_color: "#2f8f5b",
+    background_color: "#fff8f0",
+    theme_color: "#fff8f0",
     lang: "ja",
     icons: [
       { src: "/icon", sizes: "512x512", type: "image/png" },

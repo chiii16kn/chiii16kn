@@ -38,17 +38,18 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
       </div>
 
       {next ? (
-        <div className="next-action">
-          <p className="next-label">次に作るレシピ</p>
-          <p className="next-title">
+        <div className="hero mint">
+          <p className="hero-label">次に作るごはん</p>
+          <p className="hero-title" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            🍳
             {next.name}
             {next.minutes !== null && <span className="time-pill">約{next.minutes}分</span>}
           </p>
           {nextMissing.length === 0 ? (
-            <p className="next-text">✅ 今の在庫で作れます</p>
+            <p style={{ margin: "0 0 4px", fontWeight: 600 }}>✅ 今ある食材で作れます</p>
           ) : (
             <>
-              <p className="next-text">買い足す食材：</p>
+              <p style={{ margin: "0 0 6px", fontWeight: 600 }}>買い足す食材：</p>
               <div className="chips">
                 {nextMissing.map((m) => (
                   <span key={m.name} className="ing need">
@@ -59,7 +60,7 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
             </>
           )}
           <div className="btn-row">
-            <button onClick={() => onCook(next)}>🍳 作った</button>
+            <button onClick={() => onCook(next)}>🍳 作った！</button>
             {nextMissing.length > 0 && (
               <button className="secondary" onClick={() => onAddShopping(nextMissing, next.name)}>
                 🛒 買い物リストへ
@@ -68,7 +69,7 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
           </div>
         </div>
       ) : (
-        all.length > 0 && <div className="notice info">この献立はすべて作り終えました。おつかれさまでした！「新しく提案」から次の献立を作れます。</div>
+        all.length > 0 && <div className="notice info">この献立はすべて作り終えました。おつかれさまでした！右上の「作り直す」から次の献立を作れます。</div>
       )}
 
       {plan.comment && plan.source === "claude" && <p className="muted small">💬 {plan.comment}</p>}

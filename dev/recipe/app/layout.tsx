@@ -20,7 +20,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   // 画面の端（ノッチやホームバーの部分）まで使い、余白は CSS で調整します
   viewportFit: "cover",
-  themeColor: "#2f8f5b",
+  themeColor: "#fff8f0",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

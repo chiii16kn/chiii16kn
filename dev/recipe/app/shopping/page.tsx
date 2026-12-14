@@ -2,7 +2,8 @@
 // ============================================================
 // 「買い物」画面です。
 // 提案から入れた「買い足す食材」の一覧です。
-// 買った物にチェックを付けて「在庫に追加」を押すと、冷蔵庫に入ります（買った日は今日）。
+// 買った物の行をタップしてチェックし、「冷蔵庫に入れる」を押すと、冷蔵庫に入ります（買った日は今日）。
+// 小さなチェック箱ではなく、行全体を大きなボタンにして、指で押しやすくしています。
 // ============================================================
 
 import Link from "next/link";
@@ -13,6 +14,7 @@ import { createItem } from "@/lib/inventory";
 import { addToStore } from "@/lib/actions";
 import { amountToBuy } from "@/lib/planUtils";
 import { newId } from "@/lib/ids";
+import { foodEmoji } from "@/lib/foodEmoji";
 
 export default function ShoppingPage() {
   const { data, update, ready, today, notify } = useStore();
@@ -36,7 +38,7 @@ export default function ShoppingPage() {
       }
       return { ...next, shopping: next.shopping.filter((x) => !x.checked) };
     });
-    notify(`${checked.length} 件を在庫に追加しました。量が違えば冷蔵庫の画面で直せます`);
+    notify(`🧊 ${checked.length} 件を冷蔵庫に入れました。量が違えば冷蔵庫の画面で直せます`);
   }
 
   function addManual() {
@@ -52,28 +54,38 @@ export default function ShoppingPage() {
       {list.length === 0 ? (
         <div className="card">
           <p>買い物リストは空です。</p>
-          <p className="small muted">「提案」画面で、レシピの不足分を入れられます。</p>
+          <p className="small muted">「献立」画面で、足りない食材をここに入れられます。</p>
           <Link className="btn secondary" href="/suggest">
-            🍳 提案を見る
+            🍳 献立を見る
           </Link>
         </div>
       ) : (
         <>
-          <p className="muted small">買った物をタップしてチェックし、最後に「在庫に追加」を押してください。</p>
           {list.map((s) => (
-            <div className="card" key={s.id} style={s.checked ? { opacity: 0.6 } : undefined}>
-              <label className="check">
-                <input type="checkbox" checked={s.checked} onChange={() => toggle(s.id)} />
-                <span style={{ flex: 1, textDecoration: s.checked ? "line-through" : undefined }}>
-                  <strong>{s.name}</strong> {s.amount !== null ? `${s.amount}${s.unit}` : s.unit}
-                  {s.forRecipe && <span className="muted small"> （{s.forRecipe}）</span>}
+            <button
+              key={s.id}
+              type="button"
+              className={s.checked ? "shop-row on" : "shop-row"}
+              aria-pressed={s.checked}
+              onClick={() => toggle(s.id)}
+            >
+              <span className="shop-emoji" aria-hidden>
+                {foodEmoji(s.name)}
+              </span>
+              <span className="shop-text">
+                <span className="shop-name">
+                  {s.name} {s.amount !== null ? `${s.amount}${s.unit}` : s.unit}
                 </span>
-              </label>
-            </div>
+                {s.forRecipe && <span className="shop-for">{s.forRecipe} に使う</span>}
+              </span>
+              <span className="shop-mark" aria-hidden>
+                {s.checked ? "✓" : ""}
+              </span>
+            </button>
           ))}
           <div className="btn-row">
             <button disabled={checked.length === 0} onClick={moveCheckedToStock}>
-              ✅ チェックした {checked.length} 件を在庫に追加
+              {checked.length === 0 ? "買った物をタップしてね" : `🧊 ${checked.length} 件を冷蔵庫に入れる`}
             </button>
           </div>
           <div className="btn-row">
@@ -91,7 +103,7 @@ export default function ShoppingPage() {
         </>
       )}
 
-      <h2>手で追加</h2>
+      <h2>ほかに買う物</h2>
       <form
         className="grid2"
         style={{ gridTemplateColumns: "1fr auto" }}
