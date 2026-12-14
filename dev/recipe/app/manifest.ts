@@ -1,0 +1,19 @@
+// ホーム画面に追加したときの、アプリとしての情報です（名前・色・アイコンなど）。
+import type { MetadataRoute } from "next";
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    name: "使い切りレシピ",
+    short_name: "使い切り",
+    description: "冷蔵庫の食材を期限の近い順に使い切るための、レシピ提案アプリ",
+    start_url: "/",
+    display: "standalone", // ブラウザのアドレス欄を出さず、アプリのように表示します
+    background_color: "#f5f6f2",
+    theme_color: "#2f8f5b",
+    lang: "ja",
+    icons: [
+      { src: "/icon", sizes: "512x512", type: "image/png" },
+      { src: "/apple-icon", sizes: "180x180", type: "image/png" },
+    ],
+  };
+}
