@@ -618,3 +618,31 @@ describe("見本の冷蔵庫", () => {
     expect(endDemo(during, null).items.map((x) => x.name)).toEqual(["トマト"]);
   });
 });
+
+// ------------------------------------------------------------
+// 7回目の見直し：読みやすさ（文字と背景のコントラスト）
+// ------------------------------------------------------------
+describe("文字の読みやすさ（コントラスト 4.5 以上）", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  const blockAt = (start: number) => css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
+  const vars = (block: string) => Object.fromEntries([...block.matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]));
+  const light = vars(blockAt(css.indexOf(":root {")));
+  const dark = { ...light, ...vars(blockAt(css.indexOf(":root {", css.indexOf("@media (prefers-color-scheme: dark)")))) };
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a: string, b: string) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+  const backs = ["--bg", "--card", "--pink", "--peach", "--lemon", "--mint", "--sky", "--lavender", "--soft"];
+  for (const [mode, v] of [["明るい表示", light], ["ダーク", dark]] as const) {
+    it(`${mode}：ふつうの文字・補足の文字が、どの背景でも読める`, () => {
+      const bad: string[] = [];
+      for (const fg of ["--text", "--muted"])
+        for (const bg of backs) if (ratio(v[fg], v[bg]) < 4.5) bad.push(`${fg} on ${bg}: ${ratio(v[fg], v[bg]).toFixed(2)}`);
+      expect(bad).toEqual([]);
+    });
+  }
+});

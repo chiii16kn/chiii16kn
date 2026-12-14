@@ -13,7 +13,7 @@
   --bg: #fff8f0; /* 背景（クリーム） */
   --card: #ffffff;
   --text: #4a3c35; /* 文字（こげ茶） */
-  --muted: #8a7a71; /* 補足の文字 */
+  --muted: #6a5b53; /* 補足の文字（白やパステルの上でも読みやすい濃さ：コントラスト4.5以上） */
   --line: #f0e4d8; /* 区切り線 */
 
   /* メインの色（ミント）。練習：ここを変えるとボタンの色が変わります */
@@ -244,6 +244,7 @@ button.ghost {
   color: var(--link);
   box-shadow: none;
   min-height: 44px;
+  min-width: 44px;
   padding: 6px 10px;
 }
 button.danger {
@@ -631,7 +632,7 @@ textarea:focus {
   font-size: 2.2rem;
   font-weight: 400;
   background: var(--peach-strong);
-  color: #fff;
+  color: var(--peach-strong-text); /* 白だと桃色の上で見えにくいため、こげ茶に */
   box-shadow: 0 6px 16px rgba(240, 130, 100, 0.45);
   z-index: 25;
   text-decoration: none;
@@ -1506,4 +1507,9 @@ button.tip-close {
 }
 .demo-banner button {
   flex-shrink: 0;
+}
+
+/* 小窓に注目を移したときの枠線は出さない（ボタンなどの枠線はそのまま） */
+.sheet:focus {
+  outline: none;
 }
