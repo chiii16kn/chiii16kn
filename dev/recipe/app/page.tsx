@@ -8,6 +8,10 @@
 // タイルをタップすると、「使った」「編集」ができる小窓が開きます。
 // ============================================================
 
+import { DemoStartButton } from "@/components/DemoMode";
+import { estimateValue } from "@/lib/money";
+import { InstallTip } from "@/components/KeepSafe";
+import { fmtAmount } from "@/lib/amount";
 import Link from "next/link";
 import { useState } from "react";
 import { useStore } from "@/components/StoreProvider";
@@ -15,29 +19,77 @@ import { Disclaimer } from "@/components/Disclaimer";
 import { Sheet } from "@/components/Sheet";
 import { ItemForm } from "@/components/ItemForm";
 import { prioritize, urgencyOf, type PrioritizedItem } from "@/lib/priority";
-import { removeItem, roundAmount, subtract, updateItem } from "@/lib/inventory";
+import { isLeftoverDish, removeItem, roundAmount, subtract, updateItem } from "@/lib/inventory";
 import { formatShort } from "@/lib/dates";
 import { nextRecipe } from "@/lib/planUtils";
 import { foodEmoji } from "@/lib/foodEmoji";
-import type { Ingredient } from "@/lib/types";
+import { findFood } from "@/lib/foodData";
+import { logFood } from "@/lib/foodLog";
+import { buildExpiryCalendar } from "@/lib/calendar";
+import type { AppData, Ingredient } from "@/lib/types";
+
+/** 冷蔵庫の絞り込み（食材表の分類をまとめた物） */
+const GROUPS = [
+  { label: "すべて", cats: [] as string[] },
+  { label: "🥬 野菜", cats: ["野菜", "きのこ", "果物"] },
+  { label: "🍖 肉・魚", cats: ["肉", "魚"] },
+  { label: "🥚 卵・乳・豆", cats: ["卵・乳", "大豆・加工品"] },
+  { label: "🍚 その他", cats: ["主食", "その他"] },
+];
+const groupOf = (name: string) => {
+  const cat = findFood(name)?.category ?? "その他";
+  return GROUPS.findIndex((g, i) => i > 0 && g.cats.includes(cat));
+};
 
 export default function FridgePage() {
   const { data, update, ready, today, notify } = useStore();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [group, setGroup] = useState(0);
 
   if (!ready) return <p className="muted">読み込み中…</p>;
 
-  const list = prioritize(data.items, today);
-  const selected = list.find((p) => p.item.id === selectedId) ?? null;
-  const needAdvice = list.filter((p) => p.expiry.needsAdvice).length;
+  // 量が0の物（使い切った物）は出しません
+  const all = prioritize(data.items.filter((x) => x.amount > 0), today);
+  const list = group === 0 ? all : all.filter((p) => groupOf(p.item.name) === group);
+  const selected = all.find((p) => p.item.id === selectedId) ?? null;
+  const needAdvice = all.filter((p) => p.expiry.needsAdvice).length;
   // 2つのグループに分けます：早めに使う（2日以内・過ぎた物）／まだ大丈夫
   const early = list.filter((p) => urgencyOf(p.daysLeft) !== "ok");
   const later = list.filter((p) => urgencyOf(p.daysLeft) === "ok");
 
-  /** 削除して、数秒間は「取り消す」で元に戻せるようにします */
-  function remove(item: Ingredient, message: string) {
-    update((d) => ({ ...d, items: removeItem(d.items, item.id) }));
-    notify(message, () => update((d) => ({ ...d, items: [...d.items, item] })));
+  /**
+   * 冷蔵庫から外して、数秒間は「取り消す」で元に戻せるようにします。
+   * kind を渡すと「使い切った／捨てた」の記録（使い切り率）にも残します。
+   */
+  function remove(item: Ingredient, message: string, kind?: "used" | "wasted") {
+    let before: AppData | null = null;
+    update((d) => {
+      before = d;
+      return { ...d, items: removeItem(d.items, item.id), foodLog: kind
+          ? logFood(d.foodLog, item.name, kind, today, kind === "wasted" ? estimateValue(item.name, item.amount, item.unit) : estimateValue(item.name))
+          : d.foodLog };
+    });
+    notify(message, () => {
+      if (before) {
+        const snap = before;
+        update(() => snap);
+      }
+    });
+  }
+
+  /** 期限の目安を、カレンダーに入れるファイル（.ics）として書き出します */
+  function exportCalendar() {
+    const { text, count } = buildExpiryCalendar(data.items, today);
+    if (count === 0) return notify("2週間以内に期限の目安が来る食材はありません");
+    const url = URL.createObjectURL(new Blob([text], { type: "text/calendar" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `meguru-kigen-${today}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    notify(`📅 ${count}日分の予定を書き出しました。開くとカレンダーに追加できます`);
   }
 
   return (
@@ -46,25 +98,42 @@ export default function FridgePage() {
         <div>
           <h1>冷蔵庫</h1>
           <p className="page-sub">
-            {formatShort(today)}・{list.length}品
+            {formatShort(today)}・{all.length}品
           </p>
         </div>
       </header>
 
-      {list.length === 0 ? (
-        <div className="card empty">
-          <div className="big-emoji">🧊</div>
-          <p>
-            <strong>冷蔵庫はからっぽです</strong>
-          </p>
-          <p className="muted small">右下の「＋」から、買った食材を入れましょう。</p>
-          <Link className="btn full" href="/add" style={{ marginTop: 10 }}>
-            ＋ 食材を入れる
+      {all.length === 0 ? (
+        <div className="welcome">
+          <div className="big-emoji">🧊🍳♻️</div>
+          <h2 style={{ marginTop: 4 }}>めぐるごはんへようこそ</h2>
+          <p className="small">冷蔵庫の食材を、期限が近い物から使い切るためのアプリです。</p>
+          <Link className="btn full" href="/add" style={{ marginTop: 6 }}>
+            ＋ 食材を入れてはじめる
           </Link>
+          <DemoStartButton />
+          <ol className="welcome-steps">
+            <li>
+              <strong>食材を入れる</strong>
+              <span>よく買う食材はタップだけ。レシートからもまとめて入れられます</span>
+            </li>
+            <li>
+              <strong>献立を作る</strong>
+              <span>期限が近い食材から使う、数日分の献立をすぐに作ります</span>
+            </li>
+            <li>
+              <strong>「作った！」を押す</strong>
+              <span>使った分が冷蔵庫から引かれ、使い切り率が記録されます</span>
+            </li>
+          </ol>
+          <p className="muted small" style={{ marginTop: 10 }}>
+            登録・ログインは不要。データはこの端末の中だけに保存されます。
+          </p>
         </div>
       ) : (
         <>
           <Hero />
+          <InstallTip />
           <Disclaimer />
 
           {needAdvice > 0 && (
@@ -73,6 +142,16 @@ export default function FridgePage() {
             </Link>
           )}
 
+          {all.length >= 6 && (
+            <div className="scroll-chips" role="group" aria-label="種類で絞り込み">
+              {GROUPS.map((g, i) => (
+                <button key={g.label} className={`chip small-btn ${group === i ? "on" : ""}`} aria-pressed={group === i} onClick={() => setGroup(i)}>
+                  {g.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {list.length === 0 && <p className="muted small">この種類の食材はありません。</p>}
           {early.length > 0 && (
             <>
               <h2 className="section-title">
@@ -111,17 +190,22 @@ export default function FridgePage() {
               2日以内
             </span>
             <span>
-              <i style={{ background: "#fff", boxShadow: "inset 0 0 0 1px var(--line)" }} />
+              <i style={{ background: "var(--card)", boxShadow: "inset 0 0 0 1px var(--line)" }} />
               まだ大丈夫
             </span>
           </p>
+          <button className="secondary full small-btn" style={{ marginTop: 12 }} onClick={exportCalendar}>
+            📅 期限の目安をカレンダーに入れる
+          </button>
         </>
       )}
 
       {/* 右下の大きな「＋」ボタン */}
-      <Link className="fab" href="/add" aria-label="食材を追加">
-        ＋
-      </Link>
+      {all.length > 0 && (
+        <Link className="fab" href="/add" aria-label="食材を追加">
+          ＋
+        </Link>
+      )}
 
       {selected && (
         <ItemSheet
@@ -137,14 +221,25 @@ export default function FridgePage() {
             setSelectedId(null);
             remove(item, `「${item.name}」を削除しました`);
           }}
+          onWaste={(item) => {
+            setSelectedId(null);
+            remove(item, `🗑「${item.name}」を捨てた記録にしました`, "wasted");
+          }}
+          onFreeze={(item) => {
+            update((d) => ({ ...d, items: updateItem(d.items, item.id, { memo: "冷凍した" }, today) }));
+            setSelectedId(null);
+            notify(`🧊「${item.name}」を冷凍にしました。期限の目安が延びます`, () =>
+              update((d) => ({ ...d, items: d.items.map((x) => (x.id === item.id ? item : x)) })),
+            );
+          }}
           onUse={(item, used) => {
             const after = subtract(item, used);
             setSelectedId(null);
             if (after.amount <= 0) {
-              remove(item, `「${item.name}」を使い切りました`);
+              remove(item, `♻️「${item.name}」を使い切りました！`, "used");
             } else {
               update((d) => ({ ...d, items: d.items.map((x) => (x.id === item.id ? after : x)) }));
-              notify(`「${item.name}」を ${used}${item.unit} 減らしました（残り ${after.amount}${after.unit}）`, () =>
+              notify(`「${item.name}」を ${fmtAmount(used, item.unit)} 減らしました（残り ${fmtAmount(after.amount, after.unit)}）`, () =>
                 update((d) => ({ ...d, items: d.items.map((x) => (x.id === item.id ? item : x)) })),
               );
             }
@@ -158,9 +253,11 @@ export default function FridgePage() {
 /** 大きな案内カード：今いちばんやるとよいことを1つだけ出します */
 function Hero() {
   const { data, today } = useStore();
-  const urgent = prioritize(data.items, today).filter((p) => p.daysLeft <= 2).length;
+  const urgent = prioritize(data.items.filter((x) => x.amount > 0), today).filter((p) => p.daysLeft >= 0 && p.daysLeft <= 2);
+  // 作り置きは「🍱肉じゃが」のように短く出し、レシピ探しには材料（作り置き以外）を使います
+  const names = [...new Set(urgent.map((p) => `${foodEmoji(p.item.name)}${p.item.name.replace("（作り置き）", "")}`))];
+  const ingredient = urgent.find((p) => !isLeftoverDish(p.item))?.item.name;
   const next = data.plan ? nextRecipe(data.plan) : null;
-
   if (next) {
     return (
       <div className="hero mint">
@@ -174,11 +271,23 @@ function Hero() {
   }
   return (
     <div className="hero">
-      <p className="hero-label">{urgent > 0 ? `早めに使いたい食材が ${urgent} 品` : "今日のごはん、どうしよう？"}</p>
-      <p className="hero-title">使い切れる献立を考えよう</p>
+      <p className="hero-label">{names.length > 0 ? "🔥 早めに使いたい食材" : "今日のごはん、どうしよう？"}</p>
+      {names.length > 0 ? (
+        <p className="hero-title" style={{ fontSize: "1.2rem" }}>
+          {names.slice(0, 4).join("　")}
+          {names.length > 4 && ` ほか${names.length - 4}品`}
+        </p>
+      ) : (
+        <p className="hero-title">使い切れる献立を考えよう</p>
+      )}
       <Link className="btn" href="/suggest">
         ✨ 献立を考える
       </Link>
+      {ingredient && (
+        <Link className="btn secondary" href={`/recipes?ing=${encodeURIComponent(ingredient)}`} style={{ marginTop: 8 }}>
+          📖 {ingredient}を使うレシピ
+        </Link>
+      )}
     </div>
   );
 }
@@ -199,10 +308,7 @@ function Tile({ p, onClick }: { p: PrioritizedItem; onClick: () => void }) {
         {foodEmoji(item.name)}
       </span>
       <span className="tile-name">{item.name}</span>
-      <span className="tile-amount">
-        {item.amount}
-        {item.unit}
-      </span>
+      <span className="tile-amount">{fmtAmount(item.amount, item.unit)}</span>
       <span className="tile-days">{daysText(daysLeft)}</span>
       {item.memo && <span className="tile-memo">📝{item.memo}</span>}
     </button>
@@ -217,6 +323,8 @@ function ItemSheet({
   onSave,
   onDelete,
   onUse,
+  onWaste,
+  onFreeze,
 }: {
   p: PrioritizedItem;
   today: string;
@@ -224,6 +332,8 @@ function ItemSheet({
   onSave: (item: Ingredient, v: Partial<Ingredient>) => void;
   onDelete: (item: Ingredient) => void;
   onUse: (item: Ingredient, used: number) => void;
+  onWaste: (item: Ingredient) => void;
+  onFreeze: (item: Ingredient) => void;
 }) {
   const { item, expiry, daysLeft, daysSincePurchase } = p;
   const [editing, setEditing] = useState(false);
@@ -262,10 +372,7 @@ function ItemSheet({
           {foodEmoji(item.name)}
         </div>
         <h2 style={{ margin: "2px 0" }}>{item.name}</h2>
-        <div className="sheet-amount">
-          {item.amount}
-          {item.unit}
-        </div>
+        <div className="sheet-amount">{fmtAmount(item.amount, item.unit)}</div>
         <p className="muted small">
           目安 {formatShort(expiry.date)}（{daysText(daysLeft)}）・買って{daysSincePurchase}日
         </p>
@@ -295,9 +402,27 @@ function ItemSheet({
       )}
       {error && <p className="error-text">{error}</p>}
 
-      <button className="secondary full" style={{ marginTop: 16 }} onClick={() => setEditing(true)}>
-        ✏️ 量・日付・メモを直す
-      </button>
+      <Link className="btn secondary full" style={{ marginTop: 14 }} href={`/recipes?ing=${encodeURIComponent(item.name)}`}>
+        📖 {item.name}を使うレシピ
+      </Link>
+      <div className="btn-row">
+        {!/冷凍/.test(item.memo) && daysLeft >= 0 && (
+          <button className="secondary small-btn" onClick={() => onFreeze(item)}>
+            🧊 冷凍した
+          </button>
+        )}
+        <button
+          className="secondary small-btn"
+          onClick={() => {
+            if (window.confirm(`「${item.name}」を捨てた記録にして、冷蔵庫から外しますか？`)) onWaste(item);
+          }}
+        >
+          🗑 捨てた
+        </button>
+        <button className="secondary small-btn" onClick={() => setEditing(true)}>
+          ✏️ 直す
+        </button>
+      </div>
       <details style={{ marginTop: 8 }}>
         <summary>期限の目安の理由</summary>
         <p className="small muted">{expiry.reason}</p>

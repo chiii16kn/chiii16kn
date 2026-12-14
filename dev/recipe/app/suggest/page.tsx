@@ -16,9 +16,12 @@ import { CookFlow } from "@/components/CookFlow";
 import { ClaudeBridge } from "@/components/ClaudeBridge";
 import { Disclaimer } from "@/components/Disclaimer";
 import { buildTrialPlan } from "@/lib/trialPlan";
+import { SAMPLE_RECIPES } from "@/lib/sampleRecipes";
 import { buildRecipePrompt } from "@/lib/prompts";
 import { parsePlanResponse } from "@/lib/planParse";
-import { mergeShopping, nextRecipe, removeAvoided, type Missing } from "@/lib/planUtils";
+import { servingsOf, tagPlanServings } from "@/lib/servings";
+import { allRecipes, mergeShopping, nextRecipe, removeAvoided, type Missing } from "@/lib/planUtils";
+import { baseId } from "@/lib/myRecipes";
 import { newId } from "@/lib/ids";
 import type { Plan, Recipe } from "@/lib/types";
 
@@ -149,7 +152,9 @@ export default function SuggestPage() {
           <button
             className="choice peach"
             onClick={() => {
-              const p = buildTrialPlan(data, today, { days, perDay, allowShopping });
+              // 作り直すときは、前の献立のレシピを出にくくして、別の組み合わせを提案します
+              const avoid = plan ? allRecipes(plan).map((r) => baseId(r.id)) : [];
+              const p = buildTrialPlan(data, today, { days, perDay, allowShopping, avoid });
               // 条件に合うレシピがなかったときは、理由を表示して終わります
               if (p.days.length === 0) return setWarnings([p.comment]);
               if (savePlan(p)) notify("🎲 献立を作りました");
@@ -160,7 +165,7 @@ export default function SuggestPage() {
             </span>
             <span>
               <strong>お試しで作る</strong>
-              <span className="sub">アプリの見本レシピ（18品）から、すぐに作ります</span>
+              <span className="sub">見本レシピ{SAMPLE_RECIPES.length}品{data.saved.length ? `＋レシピ帳${data.saved.length}品` : ""}から、期限が近い食材を先に使う献立をすぐ作ります</span>
             </span>
           </button>
 
@@ -185,7 +190,7 @@ export default function SuggestPage() {
                 onPaste={(text) => {
                   const r = parsePlanResponse(text, today);
                   if (!r.ok) return { ok: false, error: r.error, hint: r.hint };
-                  const saved = savePlan(r.value, r.warnings);
+                  const saved = savePlan(tagPlanServings(r.value, servingsOf(data.settings)), r.warnings);
                   if (saved) notify("✨ Claudeの献立を読み取りました");
                   return saved
                     ? { ok: true }

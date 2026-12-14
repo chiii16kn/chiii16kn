@@ -60,6 +60,10 @@ export interface Settings {
   dislikes: string[];
   /** アレルギーの食材（提案から外します） */
   allergies: string[];
+  /** 何人分で作るか（1〜6。なければ1人分） */
+  servings?: number;
+  /** 最後にバックアップを書き出した日（なければ、まだ一度もしていない） */
+  lastBackup?: DateString;
 }
 
 /** レシピの材料1つ分 */
@@ -68,7 +72,12 @@ export interface RecipeIngredient {
   /** 量。「少々」など数で言えないときは null */
   amount: number | null;
   unit: string;
+  /** 代わりに使える食材（例：ほうれん草 → 小松菜・チンゲン菜）。在庫にあるほうを使います */
+  alts?: string[];
 }
+
+/** 料理の種類（1日2品のとき、主菜と副菜を組み合わせるのに使います） */
+export type RecipeKind = "主菜" | "副菜" | "汁物" | "主食";
 
 /** レシピ1品 */
 export interface Recipe {
@@ -80,6 +89,21 @@ export interface Recipe {
   steps: string[];
   /** なぜこのレシピを選んだか */
   why: string;
+  /** 料理の種類（分からなければなし） */
+  kind?: RecipeKind;
+  /** 材料の量が何人分か（なければ1人分） */
+  servings?: number;
+}
+
+/** 食材の行方の記録（使い切った／捨てた）。「記録」画面の使い切り率に使います */
+export interface FoodEvent {
+  id: string;
+  date: DateString;
+  name: string;
+  /** used=使い切った / wasted=捨てた */
+  kind: "used" | "wasted";
+  /** 金額の目安（円）。古い記録にはありません */
+  value?: number;
 }
 
 /** 1日分の献立 */
@@ -129,4 +153,8 @@ export interface AppData {
   buyStats: Record<string, BuyStat>;
   plan: Plan | null;
   shopping: ShoppingItem[];
+  /** 保存したレシピ（お気に入り・自分で登録したレシピ・Claudeの提案を保存した物） */
+  saved: Recipe[];
+  /** 食材の行方の記録（新しい物ほど後ろ。最新の500件まで） */
+  foodLog: FoodEvent[];
 }

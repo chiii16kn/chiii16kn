@@ -7,6 +7,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { StoreProvider } from "@/components/StoreProvider";
 import { BottomNav } from "@/components/BottomNav";
+import { OfflineReady } from "@/components/OfflineReady";
+import { DemoBanner } from "@/components/DemoMode";
 
 export const metadata: Metadata = {
   title: "めぐるごはん",
@@ -20,7 +22,11 @@ export const viewport: Viewport = {
   initialScale: 1,
   // 画面の端（ノッチやホームバーの部分）まで使い、余白は CSS で調整します
   viewportFit: "cover",
-  themeColor: "#fff8f0",
+  // 画面の上の帯の色（ダークモードのときは暗い色）
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fff8f0" },
+    { media: "(prefers-color-scheme: dark)", color: "#1d1916" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -28,8 +34,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ja">
       <body>
         <StoreProvider>
-          <main>{children}</main>
+          <main>
+            <DemoBanner />
+            {children}
+          </main>
           <BottomNav />
+          <OfflineReady />
         </StoreProvider>
       </body>
     </html>

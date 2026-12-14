@@ -10,7 +10,7 @@
 
 import { isDateString, todayString } from "./dates";
 import { newId } from "./ids";
-import type { AppData, Ingredient, MealRecord, Plan, ShoppingItem } from "./types";
+import type { AppData, FoodEvent, Ingredient, MealRecord, Plan, Recipe, RecipeKind, ShoppingItem } from "./types";
 
 /** 引き出しに付ける名札。末尾の v1 はデータの形の版です */
 export const STORAGE_KEY = "recipe-app:v1";
@@ -24,6 +24,8 @@ export function emptyData(): AppData {
     buyStats: {},
     plan: null,
     shopping: [],
+    saved: [],
+    foodLog: [],
   };
 }
 
@@ -87,6 +89,43 @@ function cleanShopping(v: unknown): ShoppingItem | null {
   };
 }
 
+const KINDS: RecipeKind[] = ["主菜", "副菜", "汁物", "主食"];
+
+/** 保存したレシピ1つ分を点検します */
+export function cleanRecipe(v: unknown): Recipe | null {
+  if (!isObj(v) || !str(v.name).trim()) return null;
+  const ingredients = (Array.isArray(v.ingredients) ? v.ingredients : [])
+    .filter(isObj)
+    .filter((i) => str(i.name).trim() !== "")
+    .map((i) => {
+      const alts = strList(i.alts);
+      return {
+        name: str(i.name).trim(),
+        amount: typeof i.amount === "number" && Number.isFinite(i.amount) && i.amount > 0 ? i.amount : null,
+        unit: str(i.unit),
+        ...(alts.length ? { alts } : {}),
+      };
+    });
+  const kind = KINDS.find((k) => k === v.kind);
+  return {
+    id: str(v.id) || newId(),
+    name: str(v.name).trim(),
+    minutes: typeof v.minutes === "number" && Number.isFinite(v.minutes) ? v.minutes : null,
+    ingredients,
+    steps: strList(v.steps),
+    why: str(v.why),
+    ...(kind ? { kind } : {}),
+    ...(typeof v.servings === "number" && v.servings >= 1 && v.servings <= 6 ? { servings: Math.round(v.servings) } : {}),
+  };
+}
+
+function cleanEvent(v: unknown): FoodEvent | null {
+  if (!isObj(v) || !isDateString(v.date) || !str(v.name).trim()) return null;
+  if (v.kind !== "used" && v.kind !== "wasted") return null;
+  const value = typeof v.value === "number" && Number.isFinite(v.value) && v.value >= 0 ? Math.round(v.value) : undefined;
+  return { id: str(v.id) || newId(), date: v.date, name: str(v.name), kind: v.kind, ...(value !== undefined ? { value } : {}) };
+}
+
 /** 中身がおかしい値から、使える形のデータを作り直します */
 export function sanitizeData(raw: unknown): AppData {
   const base = emptyData();
@@ -103,7 +142,14 @@ export function sanitizeData(raw: unknown): AppData {
   return {
     version: 1,
     items: (Array.isArray(raw.items) ? raw.items : []).map(cleanItem).filter((x): x is Ingredient => x !== null),
-    settings: { dislikes: strList(settings.dislikes), allergies: strList(settings.allergies) },
+    settings: {
+      dislikes: strList(settings.dislikes),
+      allergies: strList(settings.allergies),
+      ...(typeof settings.servings === "number" && Number.isFinite(settings.servings)
+        ? { servings: Math.min(6, Math.max(1, Math.round(settings.servings))) }
+        : {}),
+      ...(isDateString(settings.lastBackup) ? { lastBackup: settings.lastBackup } : {}),
+    },
     history: (Array.isArray(raw.history) ? raw.history : []).map(cleanMeal).filter((x): x is MealRecord => x !== null),
     buyStats: stats,
     // 献立は形が複雑なので、最低限の形が合っていればそのまま使います
@@ -111,6 +157,9 @@ export function sanitizeData(raw: unknown): AppData {
     shopping: (Array.isArray(raw.shopping) ? raw.shopping : [])
       .map(cleanShopping)
       .filter((x): x is ShoppingItem => x !== null),
+    // 古い版のデータには無い項目なので、無ければ空のリストにします
+    saved: (Array.isArray(raw.saved) ? raw.saved : []).map(cleanRecipe).filter((x): x is Recipe => x !== null),
+    foodLog: (Array.isArray(raw.foodLog) ? raw.foodLog : []).map(cleanEvent).filter((x): x is FoodEvent => x !== null),
   };
 }
 

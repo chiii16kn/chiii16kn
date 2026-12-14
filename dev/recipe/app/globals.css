@@ -13,7 +13,7 @@
   --bg: #fff8f0; /* 背景（クリーム） */
   --card: #ffffff;
   --text: #4a3c35; /* 文字（こげ茶） */
-  --muted: #8a7a71; /* 補足の文字 */
+  --muted: #6a5b53; /* 補足の文字（白やパステルの上でも読みやすい濃さ：コントラスト4.5以上） */
   --line: #f0e4d8; /* 区切り線 */
 
   /* メインの色（ミント）。練習：ここを変えるとボタンの色が変わります */
@@ -33,11 +33,75 @@
   --sky: #dcecff;
   --sky-text: #22507e;
   --lavender: #ebe4fb;
+  --lavender-text: #4b3a7a;
+
+  /* 濃いめの色（チェック・押す所・お知らせ） */
+  --accent-strong: #5fbf92;
+  --peach-strong: #ffb59e;
+  --peach-strong-text: #5a2414;
+  --peach-shadow: #f0957a;
+  --peach-deep: #e9805f;
+  --badge: #ff8fa8;
+  --toast: #4a3c35;
+  --soft: #f4e9de; /* 切りかえボタンの台など */
+  --line-strong: #e2d4c6; /* 濃いめの線・つまみ */
+  --glass: rgba(255, 255, 255, 0.8); /* 色の上に重ねる白 */
+  --overlay: rgba(74, 60, 53, 0.35);
+  --link: #1e5a3e; /* 白い所に置く緑の文字（リンク・白いボタン） */
+  --nav-bg: rgba(255, 255, 255, 0.96); /* 下のメニュー */
+
+  color-scheme: light;
 
   --radius: 20px;
   --shadow: 0 4px 14px rgba(150, 110, 80, 0.1);
   /* iPhoneの画面下のバー（ホームインジケーター）に重ならないための余白 */
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ---- ダークモード：iPhone などが「ダーク」の設定のときは、夜でもまぶしくない色にします ----
+   色の名前（--bg など）はそのままで、中身だけを入れかえています */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1d1916;
+    --card: #2a2420;
+    --text: #f3e9e1;
+    --muted: #b8a89d;
+    --line: #3e3530;
+
+    --accent: #6fc9a0;
+    --accent-soft: #233a2f;
+    --accent-text: #0e3022;
+
+    --pink: #4a2a34;
+    --pink-text: #ffc4d3;
+    --peach: #4a3226;
+    --peach-text: #ffcfb8;
+    --lemon: #433a1b;
+    --lemon-text: #f3df90;
+    --mint: #20382d;
+    --mint-text: #b4ebcf;
+    --sky: #1e3146;
+    --sky-text: #bfdbff;
+    --lavender: #342c49;
+    --lavender-text: #dacdff;
+
+    --accent-strong: #5fbf92;
+    --peach-strong: #f6a78e;
+    --peach-strong-text: #3d150a;
+    --peach-shadow: #c9715a;
+    --peach-deep: #ffa384;
+    --badge: #f27c97;
+    --toast: #4f423a;
+    --soft: #352d28;
+    --line-strong: #4b4039;
+    --glass: rgba(255, 255, 255, 0.08);
+    --overlay: rgba(0, 0, 0, 0.55);
+    --shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    --link: #8fe0bb;
+    --nav-bg: rgba(36, 31, 27, 0.97);
+
+    color-scheme: dark;
+  }
 }
 
 * {
@@ -80,7 +144,7 @@ p {
   margin: 6px 0;
 }
 a {
-  color: var(--accent-text);
+  color: var(--link);
 }
 hr {
   border: none;
@@ -172,14 +236,15 @@ button:disabled {
 button.secondary,
 .btn.secondary {
   background: var(--card);
-  color: var(--accent-text);
+  color: var(--link);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 button.ghost {
   background: transparent;
-  color: var(--accent-text);
+  color: var(--link);
   box-shadow: none;
   min-height: 44px;
+  min-width: 44px;
   padding: 6px 10px;
 }
 button.danger {
@@ -247,7 +312,7 @@ textarea {
   padding: 10px 14px;
   border: 2px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: var(--card);
   color: var(--text);
 }
 textarea {
@@ -286,7 +351,7 @@ textarea:focus {
   width: 26px;
   min-height: 26px;
   height: 26px;
-  accent-color: #5fbf92;
+  accent-color: var(--accent-strong);
 }
 .inline-form {
   display: grid;
@@ -349,11 +414,11 @@ textarea:focus {
   border-radius: 24px;
   padding: 18px;
   margin: 8px 0 14px;
-  background: linear-gradient(135deg, #ffe2d2 0%, #ffdbe4 100%);
+  background: linear-gradient(135deg, var(--peach) 0%, var(--pink) 100%);
   box-shadow: var(--shadow);
 }
 .hero.mint {
-  background: linear-gradient(135deg, #dff5e9 0%, #dcecff 100%);
+  background: linear-gradient(135deg, var(--mint) 0%, var(--sky) 100%);
 }
 .hero-label {
   margin: 0;
@@ -372,19 +437,19 @@ textarea:focus {
   width: 100%;
   min-height: 60px;
   font-size: 1.12rem;
-  background: #fff;
+  background: var(--card);
   color: var(--text);
   box-shadow: 0 3px 0 rgba(150, 110, 80, 0.15);
 }
 /* ミント色のカードでは、いちばん押してほしいボタン（作った！など）をピーチ色にして目立たせます */
 .hero.mint .btn:not(.secondary),
 .hero.mint button:not(.secondary) {
-  background: #ffb59e;
-  color: #5a2414;
-  box-shadow: 0 4px 0 #f0957a;
+  background: var(--peach-strong);
+  color: var(--peach-strong-text);
+  box-shadow: 0 4px 0 var(--peach-shadow);
 }
 .hero button.secondary {
-  background: rgba(255, 255, 255, 0.75);
+  background: var(--glass);
   border-color: transparent;
 }
 
@@ -397,7 +462,7 @@ textarea:focus {
   min-height: 76px;
   margin: 0 0 10px;
   padding: 12px 16px;
-  background: #fff;
+  background: var(--card);
   color: var(--text);
   border: 2px solid var(--line);
   border-radius: 20px;
@@ -436,7 +501,7 @@ textarea:focus {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 3px solid #d9c9bb;
+  border: 3px solid var(--line-strong);
   display: grid;
   place-items: center;
   font-size: 1.1rem;
@@ -444,8 +509,8 @@ textarea:focus {
   color: #fff;
 }
 .shop-row.on .shop-mark {
-  background: #5fbf92;
-  border-color: #5fbf92;
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
 }
 
 /* ---------- 冷蔵庫：食材のタイル ---------- */
@@ -515,7 +580,7 @@ textarea:focus {
   border-radius: 999px;
   font-size: 0.92rem;
   font-weight: 800;
-  background: rgba(255, 255, 255, 0.75);
+  background: var(--glass);
 }
 .tile.over .tile-days {
   color: var(--pink-text);
@@ -566,8 +631,8 @@ textarea:focus {
   padding: 0;
   font-size: 2.2rem;
   font-weight: 400;
-  background: #ffb59e;
-  color: #fff;
+  background: var(--peach-strong);
+  color: var(--peach-strong-text); /* 白だと桃色の上で見えにくいため、こげ茶に */
   box-shadow: 0 6px 16px rgba(240, 130, 100, 0.45);
   z-index: 25;
   text-decoration: none;
@@ -591,7 +656,7 @@ textarea:focus {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(255, 255, 255, 0.96);
+  background: var(--nav-bg);
   border-top: 1px solid var(--line);
   display: flex;
   justify-content: center;
@@ -620,13 +685,13 @@ textarea:focus {
 }
 .bottom-nav a.active {
   background: var(--accent-soft);
-  color: var(--accent-text);
+  color: var(--link);
 }
 .nav-count {
   position: absolute;
   top: 2px;
   right: calc(50% - 26px);
-  background: #ff8fa8;
+  background: var(--badge);
   color: #fff;
   border-radius: 999px;
   font-size: 0.7rem;
@@ -638,7 +703,7 @@ textarea:focus {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(74, 60, 53, 0.35);
+  background: var(--overlay);
   z-index: 40;
   display: flex;
   align-items: flex-end;
@@ -662,7 +727,7 @@ textarea:focus {
   width: 44px;
   height: 5px;
   border-radius: 999px;
-  background: #e2d4c6;
+  background: var(--line-strong);
   margin: 0 auto 8px;
 }
 .sheet-head {
@@ -708,7 +773,7 @@ textarea:focus {
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(96px + var(--safe-bottom));
-  background: #4a3c35;
+  background: var(--toast);
   color: #fff;
   padding: 12px 16px;
   border-radius: 18px;
@@ -723,7 +788,7 @@ textarea:focus {
 }
 .toast button {
   min-height: 40px;
-  background: #ffe2d2;
+  background: var(--peach);
   color: var(--peach-text);
   padding: 4px 12px;
   flex-shrink: 0;
@@ -734,7 +799,7 @@ textarea:focus {
 /* ---------- 切り替え（献立／買い物、お試し／Claude など） ---------- */
 .segmented {
   display: flex;
-  background: #f4e9de;
+  background: var(--soft);
   border-radius: 18px;
   padding: 4px;
   gap: 4px;
@@ -749,7 +814,7 @@ textarea:focus {
   box-shadow: none;
 }
 .segmented button.on {
-  background: #fff;
+  background: var(--card);
   color: var(--text);
   box-shadow: 0 2px 6px rgba(150, 110, 80, 0.15);
 }
@@ -800,14 +865,14 @@ textarea:focus {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #eadfd4;
+  background: var(--line-strong);
 }
 .dot.done {
-  background: #5fbf92;
+  background: var(--accent-strong);
 }
 .dot.now {
-  background: #fff;
-  box-shadow: inset 0 0 0 4px #ffb59e;
+  background: var(--card);
+  box-shadow: inset 0 0 0 4px var(--peach-strong);
 }
 .time-pill {
   flex-shrink: 0;
@@ -826,7 +891,7 @@ textarea:focus {
 }
 .day-pill {
   background: var(--lavender);
-  color: #4b3a7a;
+  color: var(--lavender-text);
   border-radius: 999px;
   padding: 3px 14px;
   font-size: 0.95rem;
@@ -836,7 +901,7 @@ textarea:focus {
   font-size: 1.15rem;
 }
 .recipe.is-next {
-  box-shadow: 0 0 0 3px #ffb59e, var(--shadow);
+  box-shadow: 0 0 0 3px var(--peach-strong), var(--shadow);
 }
 .recipe .why {
   font-size: 0.9rem;
@@ -861,12 +926,12 @@ textarea:focus {
 }
 .steps li::marker {
   font-weight: 800;
-  color: #e9805f;
+  color: var(--peach-deep);
 }
 details summary {
   cursor: pointer;
   font-weight: 700;
-  color: var(--accent-text);
+  color: var(--link);
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -890,7 +955,7 @@ details summary {
   color: var(--peach-text);
 }
 .ing.seasoning {
-  background: #f4efe9;
+  background: var(--soft);
   color: var(--muted);
   font-weight: 500;
 }
@@ -920,7 +985,7 @@ details summary {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #ffb59e;
+  background: var(--peach-strong);
   color: #fff;
   font-weight: 800;
   text-align: center;
@@ -949,4 +1014,502 @@ a.choice {
 .option-row .chip {
   flex: 1 0 auto;
   padding: 8px 12px;
+}
+
+/* ============================================================
+   ここから下は「レシピ」「記録」「作り方モード」などの新しい画面の見た目です
+   ============================================================ */
+
+/* メニューが5つになったので、文字を少し小さくして1行に収めます */
+.bottom-nav a {
+  font-size: 0.74rem;
+  min-width: 0;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+/* 3つ並びの切りかえボタンは、文字を少し小さく */
+.segmented button {
+  font-size: 0.92rem;
+  padding: 6px 4px;
+}
+
+/* 横にスクロールできる札の列（絞り込み） */
+.scroll-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 10px;
+  margin: 0 -2px 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.scroll-chips::-webkit-scrollbar {
+  display: none;
+}
+.scroll-chips .chip {
+  flex: none;
+}
+
+/* 検索の入力欄 */
+input.search {
+  width: 100%;
+  min-height: 54px;
+  border-radius: 999px;
+  padding: 10px 20px;
+  margin: 4px 0 10px;
+  background: var(--card);
+}
+
+/* 早めに使う食材の札（レシピ画面の上） */
+.urgent-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  background: var(--peach);
+  color: var(--peach-text);
+  border-radius: 18px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+/* レシピの一覧の1行 */
+.recipe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.recipe-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 84px;
+  padding: 12px 14px;
+  background: var(--card);
+  color: var(--text);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  text-align: left;
+  font-weight: 400;
+  justify-content: flex-start;
+}
+.recipe-emoji {
+  font-size: 2.1rem;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--mint);
+  border-radius: 16px;
+}
+.recipe-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.recipe-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+.recipe-meta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.ok-text {
+  color: var(--mint-text);
+  font-weight: 700;
+}
+.fire {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--peach-text);
+}
+.recipe-go {
+  font-size: 1.6rem;
+  color: var(--muted);
+}
+
+.time-pill.lav {
+  background: var(--lavender);
+  color: var(--lavender-text);
+}
+.time-pill.mint {
+  background: var(--mint);
+  color: var(--mint-text);
+}
+
+/* ピーチ色の目立つボタン（作った！など） */
+button.peach-btn {
+  background: var(--peach-strong);
+  color: var(--peach-strong-text);
+  box-shadow: 0 4px 0 var(--peach-shadow);
+}
+
+/* ☆保存ボタン（献立のカードの右上） */
+button.star {
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--lemon);
+  color: var(--lemon-text);
+  font-size: 1.2rem;
+  box-shadow: none;
+}
+
+/* 注意の札（早めに使いたい食材が献立に無いとき） */
+.notice.warn {
+  background: var(--lemon);
+  color: var(--lemon-text);
+}
+.notice.warn .chip {
+  background: var(--card);
+}
+
+/* はじめての人への案内 */
+.welcome {
+  background: linear-gradient(160deg, var(--mint) 0%, var(--lemon) 100%);
+  border-radius: 26px;
+  padding: 22px 18px;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+.welcome .big-emoji {
+  font-size: 2.4rem;
+  letter-spacing: 0.1em;
+}
+.welcome-steps {
+  text-align: left;
+  list-style: none;
+  counter-reset: w;
+  padding: 0;
+  margin: 14px 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.welcome-steps li {
+  counter-increment: w;
+  background: var(--glass);
+  border-radius: 16px;
+  padding: 10px 12px 10px 50px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.welcome-steps li::before {
+  content: counter(w);
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+.welcome-steps span {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+/* 作り方モード（全画面） */
+.cookmode {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 18px calc(16px + var(--safe-bottom));
+  overflow-y: auto;
+}
+.cookmode-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cookmode-title {
+  flex: 1;
+  text-align: center;
+  font-size: 1rem;
+}
+.cookmode-ing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: var(--card);
+  border-radius: 16px;
+  padding: 10px;
+  margin: 6px 0;
+}
+.cookmode-progress {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+.cookmode-progress span {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.cookmode-progress span.on {
+  background: var(--accent);
+}
+.cookmode-count {
+  color: var(--muted);
+  font-weight: 700;
+  margin: 6px 0 0;
+}
+.cookmode-step {
+  font-size: 1.55rem;
+  line-height: 1.7;
+  font-weight: 600;
+  margin: 12px 0 18px;
+  flex: 1;
+}
+.cookmode-nav {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 10px;
+}
+.cookmode-nav button {
+  min-height: 72px;
+  font-size: 1.2rem;
+}
+.timer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--sky);
+  color: var(--sky-text);
+  border-radius: 18px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+.timer.done {
+  background: var(--pink);
+  color: var(--pink-text);
+}
+.timer-time {
+  font-size: 1.8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 記録画面 */
+.rate-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ring {
+  --p: 0;
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  background: conic-gradient(var(--accent-strong) calc(var(--p) * 1%), var(--glass) 0);
+  display: grid;
+  place-items: center;
+}
+.ring span {
+  width: 74px;
+  height: 74px;
+  border-radius: 999px;
+  background: var(--card);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 1.3rem;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.stat {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 14px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.stat-num {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.stat-label {
+  font-size: 0.9rem;
+  color: var(--muted);
+  font-weight: 700;
+}
+.badges {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+.badge {
+  background: var(--soft);
+  border-radius: 18px;
+  padding: 12px 6px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--muted);
+}
+.badge.got {
+  background: var(--lemon);
+  color: var(--lemon-text);
+}
+.badge-emoji {
+  font-size: 1.9rem;
+}
+.badge-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.badge-hint {
+  font-size: 0.7rem;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+.history-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.history-row:last-child {
+  border-bottom: none;
+}
+
+/* 買い物リストの売り場の見出しと「冷蔵庫にまだある」 */
+h3.aisle {
+  font-size: 0.95rem;
+  color: var(--muted);
+  margin: 14px 0 6px;
+}
+.shop-have {
+  font-size: 0.8rem;
+  color: var(--sky-text);
+  font-weight: 700;
+}
+
+/* 見出しの横のボタンは、折り返さず1行に */
+.page-header > .btn,
+.page-header > button {
+  white-space: nowrap;
+  flex: none;
+}
+
+/* 食材の一覧（カタログ）：小さめのタイルを4列で */
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.catalog-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 84px;
+  padding: 8px 2px;
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 1.8rem;
+  font-weight: 400;
+}
+.catalog-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.catalog-count {
+  top: 4px;
+  right: 6px;
+  font-size: 0.75rem;
+}
+
+/* 作りすぎた料理（作り置き）の質問 */
+.card.leftover {
+  background: var(--lavender);
+}
+
+/* データを守る声かけ（ホーム画面に追加・バックアップ） */
+.keep-tip {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+button.tip-close {
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  font-size: 1.1rem;
+}
+
+/* 記録：使い切った金額の目安 */
+.money-card {
+  background: linear-gradient(135deg, var(--lemon) 0%, var(--peach) 100%);
+  margin-top: 12px;
+}
+.money-main {
+  margin: 0;
+  font-size: 1.02rem;
+}
+.money-main strong {
+  font-size: 1.3rem;
+  white-space: nowrap;
+}
+.money-sub {
+  margin: 4px 0 0;
+}
+
+/* 見本の冷蔵庫を表示中の帯 */
+.demo-banner {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.demo-banner button {
+  flex-shrink: 0;
+}
+
+/* 小窓に注目を移したときの枠線は出さない（ボタンなどの枠線はそのまま） */
+.sheet:focus {
+  outline: none;
 }

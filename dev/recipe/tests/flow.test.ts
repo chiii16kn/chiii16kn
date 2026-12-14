@@ -54,7 +54,7 @@ describe("お試しモードの献立", () => {
   it("在庫だけで作れる物がなければ、その理由を返す", () => {
     const plan = buildTrialPlan(emptyData(), TODAY, { days: 2, perDay: 1, allowShopping: false });
     expect(plan.days).toEqual([]);
-    expect(plan.comment).toMatch("買い足しOK");
+    expect(plan.comment).toMatch("買い物してもいい");
   });
 
   it("苦手・アレルギーの食材を含むレシピは出さない", () => {
@@ -252,21 +252,40 @@ describe("作った → 在庫から引く → 余りの整理", () => {
     expect(touchedIds.length).toBeGreaterThan(0);
   });
 
+  it("作って量が0になった食材は、在庫から外して「使い切った」に記録する", () => {
+    const egg = createItem({ name: "卵", amount: 2, unit: "個", purchasedOn: TODAY });
+    const d0 = dataWith([egg]);
+    const recipe: Recipe = { id: "t", name: "卵焼き", minutes: 5, ingredients: [{ name: "卵", amount: 2, unit: "個" }], steps: [], why: "" };
+    const r = applyCook(d0, recipe, draftUsages(recipe, d0.items, TODAY), TODAY);
+    expect(r.data.items).toEqual([]);
+    expect(r.usedUp).toEqual(["卵"]);
+    expect(r.touchedIds).toEqual([]);
+    expect(r.data.foodLog.map((e) => e.kind)).toEqual(["used"]);
+  });
+
+  it("余りの整理で「捨てた」を選ぶと、捨てた記録が残る", () => {
+    const a = createItem({ name: "もやし", amount: 100, unit: "g", purchasedOn: TODAY });
+    const r = applyTidy({ items: [a], foodLog: [] }, [{ itemId: a.id, amount: 100, memo: "", status: "wasted" }], TODAY);
+    expect(r.items).toEqual([]);
+    expect(r.foodLog[0]).toMatchObject({ name: "もやし", kind: "wasted" });
+  });
+
   it("余りの整理：量の修正・冷凍メモ・使い切りを反映する", () => {
     const a = createItem({ name: "玉ねぎ", amount: 1, unit: "個", purchasedOn: "2026-12-01" });
     const b = createItem({ name: "豚こま肉", amount: 50, unit: "g", purchasedOn: "2026-12-13" });
     const c = createItem({ name: "もやし", amount: 0, unit: "g", purchasedOn: "2026-12-13" });
-    const out = applyTidy(
-      [a, b, c],
+    const { items: out, foodLog } = applyTidy(
+      { items: [a, b, c], foodLog: [] },
       [
-        { itemId: a.id, amount: 0.5, memo: "", remove: false },
-        { itemId: b.id, amount: 50, memo: "冷凍した", remove: false },
-        { itemId: c.id, amount: 0, memo: "", remove: false },
+        { itemId: a.id, amount: 0.5, memo: "", status: "keep" },
+        { itemId: b.id, amount: 50, memo: "冷凍した", status: "keep" },
+        { itemId: c.id, amount: 0, memo: "", status: "keep" },
       ],
       TODAY,
     );
     expect(out.map((x) => x.name)).toEqual(["玉ねぎ", "豚こま肉"]); // 量0のもやしは外れる
     expect(out[0].amount).toBe(0.5);
+    expect(foodLog.map((e) => `${e.name}:${e.kind}`)).toEqual(["もやし:used"]);
     expect(out[1]).toMatchObject({ memo: "冷凍した", memoOn: TODAY });
   });
 

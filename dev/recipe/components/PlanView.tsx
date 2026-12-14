@@ -8,8 +8,16 @@
 //   ・作り終えたレシピは小さくたたむ
 // ============================================================
 
+import { planText, shareText } from "@/lib/share";
+import { servingsLabel } from "@/lib/servings";
+import Link from "next/link";
+import { useState } from "react";
 import { addDays, formatShort } from "@/lib/dates";
-import { allRecipes, isUntracked, missingForRecipe, nextRecipe, type Missing } from "@/lib/planUtils";
+import { allRecipes, buyLabel, isUntracked, missingForRecipe, nextRecipe, unusedUrgent, type Missing } from "@/lib/planUtils";
+import { isSaved, toggleSaved } from "@/lib/myRecipes";
+import { foodEmoji } from "@/lib/foodEmoji";
+import { useStore } from "./StoreProvider";
+import { CookMode } from "./CookMode";
 import type { Ingredient, Plan, Recipe } from "@/lib/types";
 
 interface Props {
@@ -20,7 +28,18 @@ interface Props {
 }
 
 export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
+  const { today, notify } = useStore();
+  const [cookMode, setCookMode] = useState<Recipe | null>(null);
+
+  /** 献立を家族や同居人に送ります（共有画面がなければコピー） */
+  async function sendPlan() {
+    const r = await shareText(planText(plan));
+    if (r === "copied") notify("📋 献立をコピーしました。LINEなどに貼り付けて送れます");
+    if (r === "error") notify("送れませんでした。もう一度お試しください");
+  }
   const next = nextRecipe(plan);
+  // 早めに使いたいのに、献立（まだ作っていないレシピ）に入っていない食材
+  const missed = unusedUrgent(plan, items, today);
   const nextMissing = next ? missingForRecipe(next, items) : [];
   const all = allRecipes(plan);
   const doneCount = all.filter((r) => plan.doneRecipeIds.includes(r.id)).length;
@@ -60,7 +79,12 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
             </>
           )}
           <div className="btn-row">
+            <button className="secondary" onClick={() => setCookMode(next)}>
+              👩‍🍳 作り方を見る
+            </button>
             <button onClick={() => onCook(next)}>🍳 作った！</button>
+          </div>
+          <div className="btn-row">
             {nextMissing.length > 0 && (
               <button className="secondary" onClick={() => onAddShopping(nextMissing, next.name)}>
                 🛒 買い物リストへ
@@ -72,7 +96,22 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
         all.length > 0 && <div className="notice info">この献立はすべて作り終えました。おつかれさまでした！右上の「作り直す」から次の献立を作れます。</div>
       )}
 
-      {plan.comment && plan.source === "claude" && <p className="muted small">💬 {plan.comment}</p>}
+      {missed.length > 0 && (
+        <div className="notice warn">
+          <p style={{ margin: "0 0 6px", fontWeight: 700 }}>⚠️ 早めに使いたい食材が、この献立に入っていません</p>
+          <div className="chips">
+            {missed.map((n) => (
+              <Link key={n} className="chip small-btn" href={`/recipes?ing=${encodeURIComponent(n)}`}>
+                {foodEmoji(n)} {n}のレシピを探す
+              </Link>
+            ))}
+          </div>
+          <p className="small" style={{ margin: "6px 0 0" }}>
+            右上の「作り直す」で献立を作り直すと、入れられることがあります。
+          </p>
+        </div>
+      )}
+      {plan.comment && <p className="muted small">💬 {plan.comment}</p>}
 
       {/* 材料の札の色の説明（全レシピ共通なので1回だけ） */}
       <p className="legend">
@@ -99,6 +138,7 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
               done={plan.doneRecipeIds.includes(r.id)}
               isNext={r.id === next?.id}
               onCook={() => onCook(r)}
+              onCookMode={() => setCookMode(r)}
               onAddShopping={onAddShopping}
             />
           ))}
@@ -111,7 +151,7 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
           <div className="chips">
             {plan.shopping.map((s, i) => (
               <span key={i} className="ing need">
-                {s.name} {s.amount !== null ? fmtAmount(s.amount, s.unit) : s.unit}
+                {s.name} {buyLabel(s.name, s.amount, s.unit)}
               </span>
             ))}
           </div>
@@ -129,17 +169,27 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
           </button>
         </div>
       )}
+      <button className="ghost full" style={{ marginTop: 6 }} onClick={() => void sendPlan()}>
+        📤 献立をLINEなどで送る
+      </button>
+      {cookMode && (
+        <CookMode
+          recipe={cookMode}
+          onClose={() => setCookMode(null)}
+          onDone={() => {
+            const r = cookMode;
+            setCookMode(null);
+            onCook(r);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-/** 量の表示：0.5 → 1/2 のように読みやすくします */
-export function fmtAmount(amount: number | null, unit: string): string {
-  if (amount === null) return unit || "適量";
-  const frac: Record<string, string> = { "0.25": "1/4", "0.5": "1/2", "0.75": "3/4", "0.33": "1/3" };
-  const s = frac[String(amount)] ?? String(amount);
-  return `${s}${unit}`;
-}
+/** 量の表示は lib/amount.ts にまとめました（ほかの画面からも使えるよう、ここからも出しておきます） */
+import { fmtAmount } from "@/lib/amount";
+export { fmtAmount };
 
 function RecipeCard({
   recipe,
@@ -147,6 +197,7 @@ function RecipeCard({
   done,
   isNext,
   onCook,
+  onCookMode,
   onAddShopping,
 }: {
   recipe: Recipe;
@@ -154,8 +205,11 @@ function RecipeCard({
   done: boolean;
   isNext: boolean;
   onCook: () => void;
+  onCookMode: () => void;
   onAddShopping: Props["onAddShopping"];
 }) {
+  const { data, update, notify } = useStore();
+  const saved = isSaved(data.saved, recipe);
   // 作り終えたレシピは、名前だけの小さな行にします
   if (done) {
     return (
@@ -171,7 +225,21 @@ function RecipeCard({
     <div className={`card recipe ${isNext ? "is-next" : ""}`}>
       <div className="card-row">
         <h3>{recipe.name}</h3>
-        {recipe.minutes !== null && <span className="time-pill">約{recipe.minutes}分</span>}
+        <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          {recipe.minutes !== null && <span className="time-pill">約{recipe.minutes}分</span>}
+          {servingsLabel(recipe) && <span className="time-pill mint">{servingsLabel(recipe)}</span>}
+          <button
+            className="star"
+            aria-pressed={saved}
+            aria-label={saved ? "レシピ帳から外す" : "レシピ帳に保存"}
+            onClick={() => {
+              update((d) => ({ ...d, saved: toggleSaved(d.saved, recipe) }));
+              notify(saved ? "レシピ帳から外しました" : "⭐ レシピ帳に保存しました");
+            }}
+          >
+            {saved ? "★" : "☆"}
+          </button>
+        </span>
       </div>
       {recipe.why && <p className="why">💡 {recipe.why}</p>}
 
@@ -204,6 +272,9 @@ function RecipeCard({
       </details>
 
       <div className="btn-row">
+        <button className="secondary" onClick={onCookMode}>
+          👩‍🍳 作り方モード
+        </button>
         <button className={isNext ? "" : "secondary"} onClick={onCook}>
           🍳 作った
         </button>

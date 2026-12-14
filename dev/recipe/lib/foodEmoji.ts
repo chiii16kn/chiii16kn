@@ -71,6 +71,8 @@ const BY_CATEGORY: Record<FoodCategory, string> = {
 };
 
 export function foodEmoji(name: string): string {
+  // 作り置き（作った料理の残り）はお弁当箱の絵にします
+  if (/作り置き/.test(name)) return "🍱";
   const hit = Object.keys(BY_NAME).find((k) => sameIngredient(k, name));
   if (hit) return BY_NAME[hit];
   const food = findFood(name);

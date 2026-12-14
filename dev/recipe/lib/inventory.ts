@@ -152,7 +152,8 @@ export function convertAmount(amount: number, from: string, to: string): number 
 
 /** 在庫から、名前が合っていて量が残っている食材をすべて探します（なければ空のリスト） */
 export function findStock(items: Ingredient[], name: string): Ingredient[] {
-  return items.filter((x) => x.amount > 0 && sameIngredient(x.name, name));
+  // 作り置き（「ほうれん草のおひたし（作り置き）」など）は、材料の「ほうれん草」としては使いません
+  return items.filter((x) => x.amount > 0 && !isLeftoverDish(x) && sameIngredient(x.name, name));
 }
 
 /** 「作った」で使う量1つ分：どの在庫から、どれだけ引くか */
@@ -170,4 +171,18 @@ export function applyUsages(items: Ingredient[], usages: Usage[]): Ingredient[] 
     const total = usages.filter((u) => u.itemId === x.id).reduce((s, u) => s + u.amount, 0);
     return total > 0 ? subtract(x, total) : x;
   });
+}
+
+/**
+ * 作り置き（作った料理の残り）か。
+ * 作り置きは「そのまま食べる物」なので、レシピの材料としては使わず、
+ * 「献立に入っていません」の知らせにも出しません。
+ */
+export function isLeftoverDish(item: Pick<Ingredient, "name" | "memo">): boolean {
+  return /作り置き/.test(item.memo) || /（作り置き）/.test(item.name);
+}
+
+/** 作った料理の残りを、冷蔵庫に入れる形にします（メモ「作り置き」で、期限の目安は2日） */
+export function leftoverDish(recipeName: string, portions: number, today: DateString): Ingredient {
+  return createItem({ name: `${recipeName}（作り置き）`, amount: portions, unit: "食分", purchasedOn: today, memo: "作り置き", baseDays: 2 });
 }

@@ -115,7 +115,7 @@ export function ClaudeBridge({ getPrompt, onPaste, sendStep }: Props) {
           )}
           <details>
             <summary>依頼文の中身を見る</summary>
-            <pre className="small" style={{ whiteSpace: "pre-wrap", background: "#fff", padding: 8, borderRadius: 8 }}>
+            <pre className="small" style={{ whiteSpace: "pre-wrap", background: "var(--card)", padding: 8, borderRadius: 8 }}>
               {getPrompt()}
             </pre>
           </details>

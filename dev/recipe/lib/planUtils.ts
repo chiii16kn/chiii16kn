@@ -5,9 +5,10 @@
 // ・買い足しリストをまとめる
 // ============================================================
 
-import { convertAmount, findStock, roundAmount } from "./inventory";
+import { convertAmount, findStock, isLeftoverDish, roundAmount } from "./inventory";
 import { findFood } from "./foodData";
 import { includesIngredient, sameIngredient } from "./normalize";
+import { prioritize } from "./priority";
 import type { Ingredient, Plan, Recipe, RecipeIngredient, Settings, ShoppingItem } from "./types";
 
 /**
@@ -118,9 +119,37 @@ export function nextRecipe(plan: Plan): Recipe | null {
  */
 export function amountToBuy(name: string, amount: number | null, unit: string): { amount: number; unit: string } {
   const food = findFood(name);
-  if (!food) return { amount: amount && amount > 0 ? amount : 1, unit: unit || "個" };
+  if (!food) return wholeCount({ amount: amount && amount > 0 ? amount : 1, unit: unit || "個" });
   if (amount === null || amount <= 0) return { amount: food.amount, unit: food.unit };
   const inFoodUnit = convertAmount(amount, unit, food.unit);
-  if (inFoodUnit === null) return { amount, unit };
-  return { amount: Math.max(inFoodUnit, food.amount), unit: food.unit };
+  if (inFoodUnit === null) return wholeCount({ amount, unit });
+  return wholeCount({ amount: Math.max(inFoodUnit, food.amount), unit: food.unit });
+}
+
+/** 「0.8本」は買えないので、個・本などの数える単位は整数に切り上げます（g・ml はそのまま） */
+function wholeCount(a: { amount: number; unit: string }): { amount: number; unit: string } {
+  if (convertAmount(1, a.unit, "g") !== null || convertAmount(1, a.unit, "ml") !== null) return a;
+  return { amount: Math.max(1, Math.ceil(a.amount - 0.001)), unit: a.unit };
+}
+
+/**
+ * 早めに使いたい食材（今日〜あと2日）のうち、献立のまだ作っていないレシピに入っていない物。
+ * Claude の献立でも、お試しの献立でも、画面で「入っていません」と知らせるために使います。
+ * 目安を過ぎた物は含めません（先に実物を確かめてもらうため）。
+ */
+export function unusedUrgent(plan: Plan, items: Ingredient[], today: string): string[] {
+  const left = allRecipes(plan).filter((r) => !plan.doneRecipeIds.includes(r.id));
+  const out: string[] = [];
+  for (const p of prioritize(items.filter((x) => x.amount > 0), today)) {
+    if (p.daysLeft < 0 || p.daysLeft > 2 || isLeftoverDish(p.item)) continue;
+    const used = left.some((r) => r.ingredients.some((i) => sameIngredient(i.name, p.item.name)));
+    if (!used && !out.some((n) => sameIngredient(n, p.item.name))) out.push(p.item.name);
+  }
+  return out;
+}
+
+/** 買い物リストの「買う量」の表示：個・本などは1以上の整数に切り上げ、g・ml はそのまま */
+export function buyLabel(name: string, amount: number | null, unit: string): string {
+  const a = amountToBuy(name, amount, unit);
+  return `${a.amount}${a.unit}`;
 }

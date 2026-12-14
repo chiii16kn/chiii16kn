@@ -5,11 +5,13 @@
 //   3. 余りを整理する（残量の修正、メモ、使い切った物を外す）
 // ============================================================
 
-import { convertAmount, applyUsages, removeItem, roundAmount, type Usage } from "./inventory";
+import { estimateValue } from "./money";
+import { convertAmount, applyUsages, isLeftoverDish, removeItem, roundAmount, type Usage } from "./inventory";
 import { sameIngredient } from "./normalize";
 import { prioritize } from "./priority";
 import { isUntracked } from "./planUtils";
 import { newId } from "./ids";
+import { logFood } from "./foodLog";
 import type { AppData, DateString, Ingredient, Recipe, RecipeIngredient } from "./types";
 
 /** 材料1つ分の「どの在庫から、どれだけ引くか」の下書き */
@@ -32,7 +34,8 @@ export interface UsageDraft {
  * ・単位が違って換算できないときは量を空にして、入力をお願いします
  */
 export function draftUsages(recipe: Recipe, items: Ingredient[], today: DateString): UsageDraft[] {
-  const ordered = prioritize(items.filter((x) => x.amount > 0), today).map((p) => p.item);
+  // 作り置き（料理の残り）は材料として引きません
+  const ordered = prioritize(items.filter((x) => x.amount > 0 && !isLeftoverDish(x)), today).map((p) => p.item);
   return recipe.ingredients
     .filter((ing) => !isUntracked(ing))
     .map((ing) => {
@@ -63,34 +66,42 @@ export function draftUsages(recipe: Recipe, items: Ingredient[], today: DateStri
 
 /**
  * 確認済みの量で在庫から引き、作った記録を残し、献立に「作った」印を付けます。
- * 量が空や0の行は引きません。戻り値の touchedIds は、余りの整理で表示する食材です。
+ * 量が空や0の行は引きません。
+ * 量が0になった食材は「使い切った」として在庫から外し、記録（使い切り率）に残します。
+ * 戻り値の touchedIds は、余りの整理で表示する食材（まだ残っている物）です。
  */
 export function applyCook(
   data: AppData,
   recipe: Recipe,
   drafts: { itemId: string | null; amount: number | null }[],
   today: DateString,
-): { data: AppData; touchedIds: string[] } {
+): { data: AppData; touchedIds: string[]; usedUp: string[] } {
   const usages: Usage[] = drafts
     .filter((d): d is { itemId: string; amount: number } => d.itemId !== null && d.amount !== null && d.amount > 0)
     .map((d) => ({ itemId: d.itemId, amount: roundAmount(d.amount) }));
-  const touchedIds = [...new Set(usages.map((u) => u.itemId))];
-  const usedNames = data.items.filter((x) => touchedIds.includes(x.id)).map((x) => x.name);
+  const ids = [...new Set(usages.map((u) => u.itemId))];
+  const usedNames = data.items.filter((x) => ids.includes(x.id)).map((x) => x.name);
   const plan = data.plan
     ? { ...data.plan, doneRecipeIds: [...new Set([...data.plan.doneRecipeIds, recipe.id])] }
     : null;
+  const after = applyUsages(data.items, usages);
+  const emptied = after.filter((x) => ids.includes(x.id) && x.amount <= 0);
+  let foodLog = data.foodLog ?? [];
+  for (const x of emptied) foodLog = logFood(foodLog, x.name, "used", today, estimateValue(x.name));
   return {
     data: {
       ...data,
-      items: applyUsages(data.items, usages),
+      items: after.filter((x) => !emptied.includes(x)),
       history: [
         ...data.history,
         // 記録が増えすぎないよう、残すのは最新の200件までにします
         { id: newId(), date: today, recipeName: recipe.name, ingredients: usedNames.length ? usedNames : recipe.ingredients.map((i) => i.name) },
       ].slice(-200),
       plan,
+      foodLog,
     },
-    touchedIds,
+    touchedIds: ids.filter((id) => !emptied.some((x) => x.id === id)),
+    usedUp: emptied.map((x) => x.name),
   };
 }
 
@@ -101,16 +112,23 @@ export interface TidyEdit {
   amount: number;
   /** 新しいメモ（変えない場合は元のまま） */
   memo: string;
-  /** 使い切った・捨てた（在庫から外す） */
-  remove: boolean;
+  /** keep=残す / used=使い切った / wasted=捨てた（どちらも在庫から外します） */
+  status: "keep" | "used" | "wasted";
 }
 
-/** 余りの整理を反映します。量が0の物も在庫から外します */
-export function applyTidy(items: Ingredient[], edits: TidyEdit[], today: DateString): Ingredient[] {
-  let out = items;
+/** 余りの整理を反映します。量が0の物は「使い切った」として外します。行方は記録に残します */
+export function applyTidy(data: Pick<AppData, "items" | "foodLog">, edits: TidyEdit[], today: DateString): { items: Ingredient[]; foodLog: AppData["foodLog"] } {
+  let out = data.items;
+  let log = data.foodLog ?? [];
   for (const e of edits) {
-    if (e.remove || e.amount <= 0) {
+    const item = out.find((x) => x.id === e.itemId);
+    if (!item) continue;
+    if (e.status !== "keep" || e.amount <= 0) {
       out = removeItem(out, e.itemId);
+      log =
+        e.status === "wasted"
+          ? logFood(log, item.name, "wasted", today, estimateValue(item.name, e.amount > 0 ? e.amount : item.amount, item.unit))
+          : logFood(log, item.name, "used", today, estimateValue(item.name));
       continue;
     }
     out = out.map((x) => {
@@ -125,5 +143,5 @@ export function applyTidy(items: Ingredient[], edits: TidyEdit[], today: DateStr
       };
     });
   }
-  return out;
+  return { items: out, foodLog: log };
 }
