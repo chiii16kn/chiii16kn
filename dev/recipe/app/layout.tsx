@@ -9,10 +9,10 @@ import { StoreProvider } from "@/components/StoreProvider";
 import { BottomNav } from "@/components/BottomNav";
 
 export const metadata: Metadata = {
-  title: "使い切りレシピ",
+  title: "めぐるごはん",
   description: "冷蔵庫の食材を期限の近い順に使い切るための、レシピ提案アプリ",
   // iPhoneの「ホーム画面に追加」で、アプリのように全画面で開くための設定です
-  appleWebApp: { capable: true, title: "使い切り", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "めぐるごはん", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
