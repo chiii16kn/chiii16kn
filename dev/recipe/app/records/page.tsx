@@ -8,6 +8,7 @@
 // を表示します。設定（苦手・アレルギー・バックアップ）への入り口もここに置きます。
 // ============================================================
 
+import { BackupTip } from "@/components/KeepSafe";
 import Link from "next/link";
 import { useStore } from "@/components/StoreProvider";
 import { badges, cheer, monthStats } from "@/lib/foodLog";
@@ -33,6 +34,8 @@ export default function RecordsPage() {
           ⚙️ 設定
         </Link>
       </header>
+
+      <BackupTip />
 
       <div className="hero mint rate-card">
         <div className="ring" style={{ ["--p" as string]: `${s.rate ?? 0}` }} aria-hidden>

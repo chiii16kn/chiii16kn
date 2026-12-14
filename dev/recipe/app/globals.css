@@ -1399,3 +1399,19 @@ h3.aisle {
 .card.leftover {
   background: var(--lavender);
 }
+
+/* データを守る声かけ（ホーム画面に追加・バックアップ） */
+.keep-tip {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+button.tip-close {
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  font-size: 1.1rem;
+}

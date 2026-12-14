@@ -22,6 +22,7 @@ import { avoidedIn } from "@/lib/planUtils";
 import { basicNormalize, sameIngredient } from "@/lib/normalize";
 import { foodEmoji } from "@/lib/foodEmoji";
 import { hasSameName, isSaved, parseMyRecipe } from "@/lib/myRecipes";
+import { scaleRecipe, servingsOf } from "@/lib/servings";
 import type { Recipe } from "@/lib/types";
 
 const FILTERS = ["すべて", "作れる", "15分以内", "⭐保存", "主菜", "副菜", "汁物", "主食"] as const;
@@ -51,11 +52,13 @@ export default function RecipesPage() {
   const urgent = [...new Set(ordered.filter((p) => p.daysLeft >= 0 && p.daysLeft <= 2 && !isLeftoverDish(p.item)).map((p) => p.item.name))];
 
   // 見本＋保存したレシピ（同じ id は1つに）。苦手・アレルギーの食材を含む物は外します
+  // 量は設定の人数分にそろえます（見本は1人分）
+  const servings = servingsOf(data.settings);
   const library = useMemo(() => {
     const all: Recipe[] = SAMPLE_RECIPES.map((r) => ({ ...r, why: "" }));
     for (const r of data.saved) if (!all.some((x) => x.id === r.id)) all.push(r);
-    return all;
-  }, [data.saved]);
+    return all.map((r) => scaleRecipe(r, servings));
+  }, [data.saved, servings]);
   const allowed = library.filter((r) => avoidedIn(r, data.settings).length === 0);
   const hidden = library.length - allowed.length;
 
@@ -209,7 +212,10 @@ function MyRecipeForm({ onClose }: { onClose: () => void }) {
     const r = parseMyRecipe(v);
     if (!r.ok) return setError(r.error);
     if (hasSameName(data.saved, r.recipe.name) && !window.confirm("同じ名前のレシピがあります。もう1つ登録しますか？")) return;
-    update((d) => ({ ...d, saved: [...d.saved, r.recipe] }));
+    // 登録したときの人数分のレシピとして覚えます
+    const n = servingsOf(data.settings);
+    const recipe = n > 1 ? { ...r.recipe, servings: n } : r.recipe;
+    update((d) => ({ ...d, saved: [...d.saved, recipe] }));
     notify(`⭐「${r.recipe.name}」をレシピ帳に登録しました`);
     onClose();
   }

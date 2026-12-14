@@ -6,6 +6,8 @@
 // ・データをすべて消す
 // ============================================================
 
+import { servingsOf } from "@/lib/servings";
+import { formatShort } from "@/lib/dates";
 import { useRef, useState } from "react";
 import { useStore } from "@/components/StoreProvider";
 import { PageHeader } from "@/components/PageHeader";
@@ -14,7 +16,7 @@ import { includesIngredient } from "@/lib/normalize";
 import type { Settings } from "@/lib/types";
 
 export default function SettingsPage() {
-  const { data, update, ready, notify } = useStore();
+  const { data, update, ready, notify, today } = useStore();
   const [importText, setImportText] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -23,6 +25,16 @@ export default function SettingsPage() {
 
   function setList(key: keyof Settings, list: string[]) {
     update((d) => ({ ...d, settings: { ...d.settings, [key]: list } }));
+  }
+
+  /** バックアップした日を覚えておき、「そろそろバックアップを」の声かけに使います */
+  function markBackup() {
+    update((d) => ({ ...d, settings: { ...d.settings, lastBackup: today } }));
+  }
+
+  function setServings(n: number) {
+    update((d) => ({ ...d, settings: { ...d.settings, servings: n } }));
+    notify(`👥 これからのレシピは${n}人分の量で出します`);
   }
 
   function download() {
@@ -37,12 +49,14 @@ export default function SettingsPage() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    markBackup();
     notify("バックアップのファイルを書き出しました");
   }
 
   async function copyBackup() {
     try {
       await navigator.clipboard.writeText(exportData(data));
+      markBackup();
       notify("バックアップをコピーしました。メモアプリなどに貼り付けて保存してください");
     } catch {
       notify("コピーできませんでした。「ファイルに書き出す」をお使いください");
@@ -76,6 +90,16 @@ export default function SettingsPage() {
     <>
       <PageHeader icon="⚙️" title="設定" sub="苦手な食材・アレルギーと、データのバックアップ" />
 
+      <h2>何人分で作る？</h2>
+      <p className="muted small">レシピの材料の量と、「作った」で冷蔵庫から引く量が、この人数分になります。</p>
+      <div className="segmented" role="group" aria-label="何人分">
+        {[1, 2, 3, 4].map((n) => (
+          <button key={n} type="button" className={servingsOf(data.settings) === n ? "on" : ""} aria-pressed={servingsOf(data.settings) === n} onClick={() => setServings(n)}>
+            {n}人
+          </button>
+        ))}
+      </div>
+
       <h2>アレルギーの食材</h2>
       <p className="muted small">提案から必ず外します。Claudeへの依頼文にも「絶対に使わない」と書きます。</p>
       <TagEditor list={data.settings.allergies} onChange={(l) => setList("allergies", l)} placeholder="例：えび" />
@@ -88,6 +112,9 @@ export default function SettingsPage() {
       <div className="card">
         <p className="small">
           データはこの端末のブラウザの中だけに保存されています。Safariの「履歴とWebサイトデータを消去」をすると消えるので、ときどき書き出しておくと安心です。
+        </p>
+        <p className="small muted">
+          {data.settings.lastBackup ? `前回のバックアップ：${formatShort(data.settings.lastBackup)}` : "まだ一度もバックアップしていません"}
         </p>
         <div className="btn-row">
           <button onClick={download}>ファイルに書き出す</button>

@@ -24,6 +24,7 @@ import { sameIngredient } from "./normalize";
 import { prioritize } from "./priority";
 import { avoidedIn, isUntracked } from "./planUtils";
 import { SAMPLE_RECIPES } from "./sampleRecipes";
+import { scaleRecipe, servingsOf } from "./servings";
 import { adaptRecipe, rowsFor, urgencyWeight, type Swap } from "./recipeMatch";
 import { notRecentlyEaten, recentMeals } from "./history";
 import type { AppData, DateString, Plan, PlanDay, Recipe } from "./types";
@@ -52,20 +53,20 @@ interface SimStock {
 
 type RecipeBase = Omit<Recipe, "why">;
 
-/** お試しの献立に使うレシピの候補：見本＋保存したレシピ（同じ id は1つに） */
-export function trialCandidates(saved: Recipe[] = []): RecipeBase[] {
+/** お試しの献立に使うレシピの候補：見本＋保存したレシピ（同じ id は1つに）。量は servings 人分にそろえます */
+export function trialCandidates(saved: Recipe[] = [], servings = 1): RecipeBase[] {
   const out: RecipeBase[] = [...SAMPLE_RECIPES];
   for (const r of saved) {
     if (!out.some((x) => x.id === r.id) && r.ingredients.some((i) => !isUntracked(i))) out.push(r);
   }
-  return out;
+  return out.map((r) => scaleRecipe(r, servings));
 }
 
 export function buildTrialPlan(
   data: Pick<AppData, "items" | "settings" | "history" | "buyStats"> & { saved?: Recipe[] },
   today: DateString,
   opts: TrialOptions,
-  recipes: RecipeBase[] = trialCandidates(data.saved),
+  recipes: RecipeBase[] = trialCandidates(data.saved, servingsOf(data.settings)),
 ): Plan {
   const days = Math.min(5, Math.max(1, Math.round(opts.days)));
   const perDay = Math.min(2, Math.max(1, Math.round(opts.perDay)));

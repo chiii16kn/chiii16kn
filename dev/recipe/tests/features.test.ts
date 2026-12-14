@@ -377,3 +377,87 @@ describe("作り置き（作った料理の残り）", () => {
     expect(text).not.toMatch(/【必ず使う：期限が近い】[^\n]*作り置き/);
   });
 });
+
+// ------------------------------------------------------------
+// 2回目の見直し：何人分・バックアップの声かけ
+// ------------------------------------------------------------
+import { backupDue, scaleAmount, scaleRecipe, servingsLabel, servingsOf, tagPlanServings } from "@/lib/servings";
+import { applyCook } from "@/lib/cook";
+
+describe("何人分で作るか", () => {
+  it("設定がない・おかしい値は1人分", () => {
+    expect(servingsOf({})).toBe(1);
+    expect(servingsOf({ servings: 0 })).toBe(1);
+    expect(servingsOf({ servings: 9 })).toBe(6);
+    expect(servingsOf({ servings: 2 })).toBe(2);
+  });
+  it("量のかけ算：g は整数、個・本は 1/4 きざみ、1/3 は 2/3 に、量なしはそのまま", () => {
+    expect(scaleAmount(150, "g", 2)).toBe(300);
+    expect(scaleAmount(0.5, "本", 3)).toBe(1.5);
+    expect(scaleAmount(1 / 3, "個", 2)).toBeCloseTo(0.67, 2);
+    expect(fmtAmount(scaleAmount(1 / 3, "個", 2), "個")).toBe("2/3個");
+    expect(scaleAmount(null, "少々", 2)).toBeNull();
+    expect(scaleAmount(1, "大さじ", 2)).toBe(2);
+  });
+  it("レシピを2人分に。もう2人分の物は2倍にしない。2人分→1人分にも戻せる", () => {
+    const r = SAMPLE_RECIPES[0];
+    const two = scaleRecipe(r, 2);
+    expect(two.servings).toBe(2);
+    r.ingredients.forEach((ing, i) => {
+      if (ing.amount !== null) expect(two.ingredients[i].amount).toBeGreaterThan(ing.amount);
+    });
+    expect(scaleRecipe(two, 2)).toBe(two);
+    const back = scaleRecipe(two, 1);
+    expect(back.ingredients.map((i) => i.amount)).toEqual(r.ingredients.map((i) => i.amount));
+    expect(servingsLabel(two)).toBe("👥 2人分");
+    expect(servingsLabel(r)).toBeNull();
+  });
+  it("2人分の設定だと、お試しの献立の量が2人分になり、作ると2人分引かれる", () => {
+    const one = withItems([stock("小松菜", 2, "束", 1), stock("卵", 10, "個", 10)]);
+    const two = { ...one, settings: { ...one.settings, servings: 2 } };
+    const p1 = buildTrialPlan(one, TODAY, { days: 1, perDay: 1, allowShopping: false });
+    const p2 = buildTrialPlan(two, TODAY, { days: 1, perDay: 1, allowShopping: false });
+    const r1 = allRecipes(p1)[0];
+    const r2 = allRecipes(p2)[0];
+    expect(r2.name).toBe(r1.name);
+    expect(r2.servings).toBe(2);
+    const k1 = r1.ingredients.find((i) => i.name === "小松菜")!;
+    const k2 = r2.ingredients.find((i) => i.name === "小松菜")!;
+    expect(k2.amount).toBeCloseTo(k1.amount! * 2, 5);
+    const usages = r2.ingredients
+      .filter((i) => i.amount !== null && i.name === "小松菜")
+      .map((i) => ({ itemId: two.items[0].id, amount: i.amount! }));
+    const after = applyCook({ ...emptyData(), ...two }, r2, usages, TODAY).data.items.find((x) => x.name === "小松菜");
+    expect(after?.amount ?? 0).toBeCloseTo(2 - k2.amount!, 5);
+  });
+  it("Claudeへの文に人数が入り、返ってきた献立に人数の印が付く", () => {
+    const d = withItems([stock("卵", 6, "個", 5)]);
+    expect(buildRecipePrompt(d, TODAY, { days: 1, perDay: 1, allowShopping: true, extra: "" })).toMatch(/量は1人分です/);
+    const d3 = { ...d, settings: { ...d.settings, servings: 3 } };
+    expect(buildRecipePrompt(d3, TODAY, { days: 1, perDay: 1, allowShopping: true, extra: "" })).toMatch(/量は3人分です/);
+    const plan = buildTrialPlan(d, TODAY, { days: 1, perDay: 1, allowShopping: true });
+    const tagged = tagPlanServings(plan, 3);
+    expect(allRecipes(tagged).every((r) => r.servings === 3)).toBe(true);
+    expect(tagPlanServings(plan, 1)).toBe(plan);
+  });
+  it("保存データの読み込みで人数・バックアップ日を守る（おかしい値は捨てる）", () => {
+    const ok = sanitizeData({ settings: { dislikes: [], allergies: [], servings: 2, lastBackup: "2026-12-01" }, saved: [{ name: "a", ingredients: [], steps: [], servings: 2 }] });
+    expect(ok.settings.servings).toBe(2);
+    expect(ok.settings.lastBackup).toBe("2026-12-01");
+    expect(ok.saved[0].servings).toBe(2);
+    const bad = sanitizeData({ settings: { servings: "たくさん", lastBackup: "きのう" } });
+    expect(bad.settings.servings).toBeUndefined();
+    expect(bad.settings.lastBackup).toBeUndefined();
+  });
+});
+
+describe("バックアップの声かけ", () => {
+  it("食材が少ないうちは言わない", () => {
+    expect(backupDue({}, 3, TODAY).due).toBe(false);
+  });
+  it("一度もしていない／30日以上前なら言う。最近したなら言わない", () => {
+    expect(backupDue({}, 8, TODAY)).toEqual({ due: true, days: null });
+    expect(backupDue({ lastBackup: "2026-11-01" }, 8, TODAY)).toEqual({ due: true, days: 44 });
+    expect(backupDue({ lastBackup: "2026-12-10" }, 8, TODAY)).toEqual({ due: false, days: 5 });
+  });
+});

@@ -19,6 +19,7 @@ import { buildTrialPlan } from "@/lib/trialPlan";
 import { SAMPLE_RECIPES } from "@/lib/sampleRecipes";
 import { buildRecipePrompt } from "@/lib/prompts";
 import { parsePlanResponse } from "@/lib/planParse";
+import { servingsOf, tagPlanServings } from "@/lib/servings";
 import { mergeShopping, nextRecipe, removeAvoided, type Missing } from "@/lib/planUtils";
 import { newId } from "@/lib/ids";
 import type { Plan, Recipe } from "@/lib/types";
@@ -186,7 +187,7 @@ export default function SuggestPage() {
                 onPaste={(text) => {
                   const r = parsePlanResponse(text, today);
                   if (!r.ok) return { ok: false, error: r.error, hint: r.hint };
-                  const saved = savePlan(r.value, r.warnings);
+                  const saved = savePlan(tagPlanServings(r.value, servingsOf(data.settings)), r.warnings);
                   if (saved) notify("✨ Claudeの献立を読み取りました");
                   return saved
                     ? { ok: true }

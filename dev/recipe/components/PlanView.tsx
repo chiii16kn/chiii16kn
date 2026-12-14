@@ -8,6 +8,7 @@
 //   ・作り終えたレシピは小さくたたむ
 // ============================================================
 
+import { servingsLabel } from "@/lib/servings";
 import Link from "next/link";
 import { useState } from "react";
 import { addDays, formatShort } from "@/lib/dates";
@@ -215,6 +216,7 @@ function RecipeCard({
         <h3>{recipe.name}</h3>
         <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
           {recipe.minutes !== null && <span className="time-pill">約{recipe.minutes}分</span>}
+          {servingsLabel(recipe) && <span className="time-pill mint">{servingsLabel(recipe)}</span>}
           <button
             className="star"
             aria-pressed={saved}

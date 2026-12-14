@@ -52,7 +52,7 @@ export function RecipeSheet({ recipe, swaps, onClose }: { recipe: Recipe; swaps:
       <div className="chips" style={{ marginBottom: 8 }}>
         {recipe.minutes !== null && <span className="time-pill">⏱ 約{recipe.minutes}分</span>}
         {recipe.kind && <span className="time-pill lav">{recipe.kind}</span>}
-        <span className="time-pill mint">1人分</span>
+        <span className="time-pill mint">👥 {recipe.servings ?? 1}人分</span>
       </div>
       {swaps.length > 0 && (
         <p className="notice info small">🔁 {swaps.map((s) => `${s.from}の代わりに、冷蔵庫の${s.to}を使います`).join("。")}</p>
@@ -77,6 +77,11 @@ export function RecipeSheet({ recipe, swaps, onClose }: { recipe: Recipe; swaps:
         })}
       </div>
       <h3>作り方</h3>
+      {(recipe.servings ?? 1) > 1 && (
+        <p className="small muted" style={{ marginTop: 0 }}>
+          材料は{recipe.servings}人分です。作り方の中の水などの量も、人数に合わせて増やしてください。
+        </p>
+      )}
       <ol className="steps">
         {recipe.steps.map((s, i) => (
           <li key={i}>{s}</li>

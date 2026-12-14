@@ -8,6 +8,8 @@ import { useEffect } from "react";
 
 export function OfflineReady() {
   useEffect(() => {
+    // 「このサイトのデータは消さないで」とブラウザにお願いします（認められるかはブラウザ次第・無料）
+    void navigator.storage?.persist?.().catch(() => false);
     if (process.env.NODE_ENV !== "production") return;
     if (!("serviceWorker" in navigator)) return;
     navigator.serviceWorker.register("/sw.js").catch(() => {

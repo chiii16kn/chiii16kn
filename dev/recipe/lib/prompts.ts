@@ -8,6 +8,7 @@
 // たとえるなら、記入欄の決まった「申込用紙」を渡して書いてもらうイメージです。
 // ============================================================
 
+import { servingsOf } from "./servings";
 import { diffDays, formatShort } from "./dates";
 import { recentMeals, notRecentlyEaten } from "./history";
 import { prioritize, urgencyLabel } from "./priority";
@@ -49,7 +50,7 @@ export function buildRecipePrompt(data: AppData, today: DateString, opts: Recipe
 冷蔵庫の食材を、期限の目安が近い物から無駄なく使い切れる献立を考えてください。
 
 ## 条件
-- 今日は ${today}（${formatShort(today)}）です。今日から${opts.days}日分の献立を、1日${opts.perDay}品まで考えてください。量は1人分です。
+- 今日は ${today}（${formatShort(today)}）です。今日から${opts.days}日分の献立を、1日${opts.perDay}品まで考えてください。量は${servingsOf(data.settings)}人分です。
 - 期限の目安が近い食材を、なるべく早い日に使ってください。
 ${mustUse.length ? `- 【必ず使う：期限が近い】${mustUse.join("、")}（どれも献立のどこかで、なるべく1日目〜2日目に使ってください）\n` : ""}${expired.length ? `- 【使わない：目安を過ぎている】${expired.join("、")}（本人が状態を確かめるまで、献立に入れないでください）\n` : ""}${leftovers.length ? `- 【作り置きがあります】${leftovers.join("、")}（そのまま1食分になります。早めの日の1品として数え、その日は品数を減らしてください。材料には使いません）\n` : ""}- 1日目で余った食材を後の日のレシピで使い切るなど、数日の流れでつなげてください。
 - 買い足し：${opts.allowShopping ? "OK です。必要な食材と量を shopping に書いてください。" : "しません。在庫と基本の調味料だけで作れるレシピにしてください。"}

@@ -115,6 +115,7 @@ export function cleanRecipe(v: unknown): Recipe | null {
     steps: strList(v.steps),
     why: str(v.why),
     ...(kind ? { kind } : {}),
+    ...(typeof v.servings === "number" && v.servings >= 1 && v.servings <= 6 ? { servings: Math.round(v.servings) } : {}),
   };
 }
 
@@ -140,7 +141,14 @@ export function sanitizeData(raw: unknown): AppData {
   return {
     version: 1,
     items: (Array.isArray(raw.items) ? raw.items : []).map(cleanItem).filter((x): x is Ingredient => x !== null),
-    settings: { dislikes: strList(settings.dislikes), allergies: strList(settings.allergies) },
+    settings: {
+      dislikes: strList(settings.dislikes),
+      allergies: strList(settings.allergies),
+      ...(typeof settings.servings === "number" && Number.isFinite(settings.servings)
+        ? { servings: Math.min(6, Math.max(1, Math.round(settings.servings))) }
+        : {}),
+      ...(isDateString(settings.lastBackup) ? { lastBackup: settings.lastBackup } : {}),
+    },
     history: (Array.isArray(raw.history) ? raw.history : []).map(cleanMeal).filter((x): x is MealRecord => x !== null),
     buyStats: stats,
     // 献立は形が複雑なので、最低限の形が合っていればそのまま使います

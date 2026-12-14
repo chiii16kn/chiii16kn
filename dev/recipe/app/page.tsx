@@ -8,6 +8,7 @@
 // タイルをタップすると、「使った」「編集」ができる小窓が開きます。
 // ============================================================
 
+import { InstallTip } from "@/components/KeepSafe";
 import { fmtAmount } from "@/lib/amount";
 import Link from "next/link";
 import { useState } from "react";
@@ -127,6 +128,7 @@ export default function FridgePage() {
       ) : (
         <>
           <Hero />
+          <InstallTip />
           <Disclaimer />
 
           {needAdvice > 0 && (

@@ -60,6 +60,10 @@ export interface Settings {
   dislikes: string[];
   /** アレルギーの食材（提案から外します） */
   allergies: string[];
+  /** 何人分で作るか（1〜6。なければ1人分） */
+  servings?: number;
+  /** 最後にバックアップを書き出した日（なければ、まだ一度もしていない） */
+  lastBackup?: DateString;
 }
 
 /** レシピの材料1つ分 */
@@ -87,6 +91,8 @@ export interface Recipe {
   why: string;
   /** 料理の種類（分からなければなし） */
   kind?: RecipeKind;
+  /** 材料の量が何人分か（なければ1人分） */
+  servings?: number;
 }
 
 /** 食材の行方の記録（使い切った／捨てた）。「記録」画面の使い切り率に使います */
