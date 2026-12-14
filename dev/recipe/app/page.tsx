@@ -1,30 +1,44 @@
 "use client";
 // ============================================================
 // 「冷蔵庫」画面（トップ）です。
-// 在庫を「使う順」（期限の目安が近い順）に並べて表示します。
-// 各食材から「使った分を減らす」「編集」ができます。
+// 見やすさのために、次の順で並べています。
+//   1. 次にすること（今いちばんやるとよいことを1つだけ）
+//   2. 急ぎ具合ごとの件数（色付きのまとめ）
+//   3. 食材の一覧：急ぎ具合でグループ分けし、1行ずつ細く表示
+// 食材の行をタップすると、「使った分を減らす」「編集」「期限の理由」が出ます。
 // ============================================================
 
 import Link from "next/link";
 import { useState } from "react";
 import { useStore } from "@/components/StoreProvider";
 import { Disclaimer } from "@/components/Disclaimer";
+import { PageHeader } from "@/components/PageHeader";
 import { Sheet } from "@/components/Sheet";
 import { ItemForm } from "@/components/ItemForm";
-import { prioritize, urgencyLabel, urgencyOf, type PrioritizedItem } from "@/lib/priority";
+import { prioritize, urgencyOf, type PrioritizedItem, type Urgency } from "@/lib/priority";
 import { removeItem, roundAmount, subtract, updateItem } from "@/lib/inventory";
 import { formatShort } from "@/lib/dates";
+import { nextRecipe } from "@/lib/planUtils";
 import type { Ingredient } from "@/lib/types";
+
+/** グループの見出しと説明。上から順に表示します */
+const GROUPS: { key: Urgency; label: string; note: string }[] = [
+  { key: "over", label: "目安を過ぎた", note: "食べる前に、見た目・においをよく確かめてください" },
+  { key: "today", label: "今日まで", note: "今日のうちに使いましょう" },
+  { key: "soon", label: "2日以内", note: "近いうちに使いましょう" },
+  { key: "ok", label: "まだ余裕あり", note: "" },
+];
 
 export default function FridgePage() {
   const { data, update, ready, today, notify } = useStore();
-  const [editing, setEditing] = useState<Ingredient | null>(null);
-  const [using, setUsing] = useState<Ingredient | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   if (!ready) return <p className="muted">読み込み中…</p>;
 
   const list = prioritize(data.items, today);
-  const needAdvice = list.filter((p) => p.expiry.needsAdvice);
+  const selected = list.find((p) => p.item.id === selectedId) ?? null;
+  const needAdvice = list.filter((p) => p.expiry.needsAdvice).length;
+  const counts = Object.fromEntries(GROUPS.map((g) => [g.key, list.filter((p) => urgencyOf(p.daysLeft) === g.key).length])) as Record<Urgency, number>;
 
   /** 削除して、数秒間は「取り消す」で元に戻せるようにします */
   function remove(item: Ingredient, message: string) {
@@ -34,78 +48,75 @@ export default function FridgePage() {
 
   return (
     <>
-      <h1>🧊 冷蔵庫</h1>
+      <PageHeader icon="🧊" title="冷蔵庫" sub="期限の目安が近い順に並んでいます" />
+      <NextAction />
       <Disclaimer />
 
-      {needAdvice.length > 0 && (
-        <div className="notice info">
-          メモを自動で判断できない食材が {needAdvice.length} 件あります（今は通常の目安で表示しています）。
-          <div className="btn-row">
-            <Link className="btn secondary" href="/memo">
-              メモの反映をClaudeに相談
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {list.length === 0 ? (
-        <div className="card">
-          <p>まだ食材が登録されていません。</p>
-          <div className="btn-row">
-            <Link className="btn" href="/add">
-              ➕ 食材を追加する
-            </Link>
-            <Link className="btn secondary" href="/suggest">
-              🍳 お試しで提案を見る
-            </Link>
-          </div>
-        </div>
-      ) : (
+      {list.length > 0 && (
         <>
-          <p className="muted">使う順（期限の目安が近い順）に並んでいます。全 {list.length} 件</p>
-          {list.map((p) => (
-            <ItemCard key={p.item.id} p={p} onUse={() => setUsing(p.item)} onEdit={() => setEditing(p.item)} />
-          ))}
-          <div className="btn-row">
-            <Link className="btn" href="/suggest">
-              🍳 この食材でレシピを提案
-            </Link>
+          {/* 急ぎ具合ごとの件数 */}
+          <div className="summary" aria-label="急ぎ具合ごとの件数">
+            {GROUPS.map((g) => (
+              <div key={g.key} className={`summary-tile ${g.key} ${counts[g.key] === 0 ? "zero" : ""}`}>
+                <span className="summary-num">{counts[g.key]}</span>
+                <span className="summary-label">{g.label}</span>
+              </div>
+            ))}
           </div>
+
+          {needAdvice > 0 && (
+            <Link className="inline-notice" href="/memo">
+              📝 自動で判断できないメモが {needAdvice} 件あります <span className="go">Claudeに相談 ›</span>
+            </Link>
+          )}
+
+          <p className="muted small" style={{ margin: "12px 0 0" }}>
+            食材をタップすると「使った」「編集」ができます
+          </p>
+          {GROUPS.map((g) => {
+            const rows = list.filter((p) => urgencyOf(p.daysLeft) === g.key);
+            if (rows.length === 0) return null;
+            return (
+              <section key={g.key}>
+                <h2 className={`group-head ${g.key}`}>
+                  {g.label}
+                  <span className="group-count">{rows.length}件</span>
+                </h2>
+                {g.note && <p className="group-note">{g.note}</p>}
+                <ul className="item-list">
+                  {rows.map((p) => (
+                    <ItemRow key={p.item.id} p={p} onClick={() => setSelectedId(p.item.id)} />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
         </>
       )}
 
-      {editing && (
-        <Sheet title="食材を編集" onClose={() => setEditing(null)}>
-          <ItemForm
-            initial={editing}
-            today={today}
-            submitLabel="保存する"
-            onSubmit={(v) => {
-              update((d) => ({ ...d, items: updateItem(d.items, editing.id, v, today) }));
-              setEditing(null);
-              notify(`「${v.name}」を保存しました`);
-            }}
-            onDelete={() => {
-              setEditing(null);
-              remove(editing, `「${editing.name}」を削除しました`);
-            }}
-          />
-        </Sheet>
-      )}
-
-      {using && (
-        <UseSheet
-          item={using}
-          onClose={() => setUsing(null)}
-          onUse={(used) => {
-            const after = subtract(using, used);
-            setUsing(null);
+      {selected && (
+        <ItemSheet
+          p={selected}
+          today={today}
+          onClose={() => setSelectedId(null)}
+          onSave={(item, v) => {
+            update((d) => ({ ...d, items: updateItem(d.items, item.id, v, today) }));
+            setSelectedId(null);
+            notify(`「${v.name}」を保存しました`);
+          }}
+          onDelete={(item) => {
+            setSelectedId(null);
+            remove(item, `「${item.name}」を削除しました`);
+          }}
+          onUse={(item, used) => {
+            const after = subtract(item, used);
+            setSelectedId(null);
             if (after.amount <= 0) {
-              remove(using, `「${using.name}」を使い切りました`);
+              remove(item, `「${item.name}」を使い切りました`);
             } else {
-              update((d) => ({ ...d, items: d.items.map((x) => (x.id === using.id ? after : x)) }));
-              notify(`「${using.name}」を ${used}${using.unit} 減らしました（残り ${after.amount}${after.unit}）`, () =>
-                update((d) => ({ ...d, items: d.items.map((x) => (x.id === using.id ? using : x)) })),
+              update((d) => ({ ...d, items: d.items.map((x) => (x.id === item.id ? after : x)) }));
+              notify(`「${item.name}」を ${used}${item.unit} 減らしました（残り ${after.amount}${after.unit}）`, () =>
+                update((d) => ({ ...d, items: d.items.map((x) => (x.id === item.id ? item : x)) })),
               );
             }
           }}
@@ -115,91 +126,168 @@ export default function FridgePage() {
   );
 }
 
-/** 食材1つ分のカード */
-function ItemCard({ p, onUse, onEdit }: { p: PrioritizedItem; onUse: () => void; onEdit: () => void }) {
-  const { item, expiry, daysLeft, daysSincePurchase } = p;
-  const level = urgencyOf(daysLeft);
+/** 今いちばんやるとよいことを1つだけ、大きく出します */
+function NextAction() {
+  const { data, today } = useStore();
+  const urgent = prioritize(data.items, today).filter((p) => p.daysLeft <= 2).length;
+  const next = data.plan ? nextRecipe(data.plan) : null;
+
+  let title: string;
+  let text: string;
+  let href: string;
+  let button: string;
+  if (data.items.length === 0) {
+    title = "まずは食材を登録しましょう";
+    text = "よく買う食材は、タップ1回で追加できます。";
+    href = "/add";
+    button = "➕ 食材を追加";
+  } else if (next) {
+    title = `次に作る：${next.name}`;
+    text = "作ったら「作った」を押すと、使った分が在庫から引かれます。";
+    href = "/suggest";
+    button = "🍳 レシピを見る";
+  } else {
+    title = urgent > 0 ? `期限が近い食材が ${urgent} 件あります` : "献立を考えましょう";
+    text = "期限が近い物から使い切れる、数日分の献立を提案します。";
+    href = "/suggest";
+    button = "🍳 レシピを提案してもらう";
+  }
   return (
-    <div className={`card item-card ${level}`}>
-      <div className="card-row">
-        <span className="item-name">{item.name}</span>
-        <span className={`badge ${level}`}>{urgencyLabel(daysLeft)}</span>
-      </div>
-      <div className="card-row">
-        <span>
-          {item.amount}
-          {item.unit}
-          {item.count !== null && <span className="muted">（{item.count}個/パック）</span>}
-        </span>
-        <span className="muted small">
-          目安 {formatShort(expiry.date)}・買って{daysSincePurchase}日
-        </span>
-      </div>
-      {item.memo && <p className="small">📝 {item.memo}</p>}
-      {level === "over" && (
-        <p className="small error-text">目安を過ぎています。食べる前に、見た目・におい・表示をよく確かめてください。</p>
-      )}
-      <details>
-        <summary>期限の理由</summary>
-        <p className="small">{expiry.reason}</p>
-        {expiry.needsAdvice && <p className="small">（メモ「{item.memo}」は自動で判断できませんでした）</p>}
-      </details>
-      <div className="btn-row">
-        <button className="secondary small-btn" onClick={onUse}>
-          使った分を減らす
-        </button>
-        <button className="ghost small-btn" onClick={onEdit}>
-          編集
-        </button>
-      </div>
+    <div className="next-action">
+      <p className="next-label">次にすること</p>
+      <p className="next-title">{title}</p>
+      <p className="next-text">{text}</p>
+      <Link className="btn full" href={href}>
+        {button}
+      </Link>
     </div>
   );
 }
 
-/** 「使った分を減らす」の小窓。よく使う量はボタンで選べます */
-function UseSheet({ item, onClose, onUse }: { item: Ingredient; onClose: () => void; onUse: (used: number) => void }) {
+/** 残り日数の短い表示（行の右側の札） */
+function daysText(daysLeft: number): string {
+  if (daysLeft < 0) return `${-daysLeft}日過ぎ`;
+  if (daysLeft === 0) return "今日";
+  return `あと${daysLeft}日`;
+}
+
+/** 食材1行分。タップすると詳しい操作が開きます */
+function ItemRow({ p, onClick }: { p: PrioritizedItem; onClick: () => void }) {
+  const { item, daysLeft, daysSincePurchase } = p;
+  const level = urgencyOf(daysLeft);
+  return (
+    <li>
+      <button className="item-row" onClick={onClick} aria-label={`${item.name}の操作を開く`}>
+        <span className="item-main">
+          <span className="item-name">{item.name}</span>
+          <span className="item-sub">
+            {item.amount}
+            {item.unit}
+            {item.count !== null && `・${item.count}パック`}
+            {item.memo ? `・📝${item.memo}` : ""}
+            <span className="muted">・買って{daysSincePurchase}日</span>
+          </span>
+        </span>
+        <span className={`days ${level}`}>{daysText(daysLeft)}</span>
+        <span className="chev" aria-hidden>
+          ›
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** 食材をタップしたときの小窓：使った分を減らす・期限の理由・編集 */
+function ItemSheet({
+  p,
+  today,
+  onClose,
+  onSave,
+  onDelete,
+  onUse,
+}: {
+  p: PrioritizedItem;
+  today: string;
+  onClose: () => void;
+  onSave: (item: Ingredient, v: Partial<Ingredient>) => void;
+  onDelete: (item: Ingredient) => void;
+  onUse: (item: Ingredient, used: number) => void;
+}) {
+  const { item, expiry, daysLeft } = p;
+  const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const level = urgencyOf(daysLeft);
+
+  if (editing) {
+    return (
+      <Sheet title={`${item.name}を編集`} onClose={onClose}>
+        <ItemForm
+          initial={item}
+          today={today}
+          submitLabel="保存する"
+          onSubmit={(v) => onSave(item, v)}
+          onDelete={() => {
+            if (window.confirm(`「${item.name}」を在庫から削除しますか？（数秒間は取り消せます）`)) onDelete(item);
+          }}
+        />
+      </Sheet>
+    );
+  }
+
+  // よく使う量はボタンで選べるようにします（g や ml のときは「1g」は出しません）
   const quick = [
-    { label: `1${item.unit}`, v: 1, show: item.amount >= 1 && !["g", "ml"].includes(item.unit) },
+    { label: `1${item.unit}`, v: 1, show: item.amount > 1 && !["g", "ml"].includes(item.unit) },
     { label: "半分", v: roundAmount(item.amount / 2), show: true },
-    { label: "全部", v: item.amount, show: true },
+    { label: "全部使った", v: item.amount, show: true },
   ].filter((q) => q.show);
 
-  function submit(v: number) {
+  function use(v: number) {
     if (!Number.isFinite(v) || v <= 0) return setError("0より大きい数を入れてください");
-    onUse(Math.min(v, item.amount));
+    onUse(item, Math.min(v, item.amount));
   }
 
   return (
-    <Sheet title={`${item.name}を使った`} onClose={onClose}>
-      <p>
-        今の量：{item.amount}
-        {item.unit}
+    <Sheet title={item.name} onClose={onClose}>
+      <div className="sheet-summary">
+        <span className="sheet-amount">
+          {item.amount}
+          {item.unit}
+        </span>
+        <span className={`days ${level}`}>{daysText(daysLeft)}</span>
+      </div>
+      <p className="small">
+        期限の目安：<strong>{formatShort(expiry.date)}</strong>
+        <br />
+        <span className="muted">{expiry.reason}</span>
       </p>
+      {level === "over" && <p className="small error-text">目安を過ぎています。食べる前に、見た目・におい・表示をよく確かめてください。</p>}
+
+      <h3>使った分を減らす</h3>
       <div className="chips">
         {quick.map((q) => (
-          <button key={q.label} className="chip" onClick={() => submit(q.v)}>
+          <button key={q.label} className="chip" onClick={() => use(q.v)}>
             {q.label}
           </button>
         ))}
       </div>
       <form
+        className="inline-form"
         onSubmit={(e) => {
           e.preventDefault();
-          submit(value === "" ? NaN : Number(value));
+          use(value === "" ? NaN : Number(value));
         }}
       >
-        <div className="field">
-          <label htmlFor="use-amount">使った量（{item.unit}）</label>
-          <input id="use-amount" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
-        </div>
-        {error && <p className="error-text">{error}</p>}
-        <button type="submit" className="full">
-          減らす
-        </button>
+        <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder={`使った量（${item.unit}）`} aria-label={`使った量（${item.unit}）`} />
+        <button type="submit">減らす</button>
       </form>
-      <p className="muted small">量が0になったら、在庫から外します（数秒間は取り消せます）。</p>
+      {error && <p className="error-text">{error}</p>}
+      <p className="muted small">量が0になったら在庫から外します（数秒間は取り消せます）。</p>
+
+      <hr />
+      <button className="secondary full" onClick={() => setEditing(true)}>
+        ✏️ 量・日付・メモを編集
+      </button>
     </Sheet>
   );
 }

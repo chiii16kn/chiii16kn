@@ -1,13 +1,15 @@
 "use client";
 // ============================================================
 // 数日分の献立を表示する部品です。
-// ・次に作るレシピと、そのために買い足す食材を一番上に出します
-// ・各レシピに、材料と量（在庫の有無）、手順、調理時間の目安を出します
-// ・「作った」ボタンで、在庫から引く確認画面を開きます
+// 見やすさのために：
+//   ・一番上に「次に作るレシピ」を大きく出し、そこから「作った」を押せるようにする
+//   ・材料は札（チップ）で表示：緑＝在庫あり、オレンジ＝買い足す、灰色＝調味料
+//   ・作り方は押すと開く（「次に作るレシピ」だけ最初から開く）
+//   ・作り終えたレシピは小さくたたむ
 // ============================================================
 
 import { addDays, formatShort } from "@/lib/dates";
-import { allRecipes, isUntracked, missingForRecipe, nextRecipe, stockAmount, type Missing } from "@/lib/planUtils";
+import { allRecipes, isUntracked, missingForRecipe, nextRecipe, type Missing } from "@/lib/planUtils";
 import type { Ingredient, Plan, Recipe } from "@/lib/types";
 
 interface Props {
@@ -20,47 +22,81 @@ interface Props {
 export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
   const next = nextRecipe(plan);
   const nextMissing = next ? missingForRecipe(next, items) : [];
-  const allDone = allRecipes(plan).length > 0 && !next;
+  const all = allRecipes(plan);
+  const doneCount = all.filter((r) => plan.doneRecipeIds.includes(r.id)).length;
 
   return (
     <div>
-      {plan.comment && <p className="muted">{plan.comment}</p>}
+      {/* 進み具合 */}
+      <div className="progress" aria-label={`${all.length}品中${doneCount}品作りました`}>
+        {all.map((r) => (
+          <span key={r.id} className={plan.doneRecipeIds.includes(r.id) ? "dot done" : r.id === next?.id ? "dot now" : "dot"} />
+        ))}
+        <span className="muted small">
+          {doneCount}/{all.length}品 作りました
+        </span>
+      </div>
 
-      {next && (
-        <div className="card" style={{ borderColor: "var(--accent)", borderWidth: 2 }}>
-          <p className="muted small" style={{ margin: 0 }}>
-            次に作るレシピ
+      {next ? (
+        <div className="next-action">
+          <p className="next-label">次に作るレシピ</p>
+          <p className="next-title">
+            {next.name}
+            {next.minutes !== null && <span className="time-pill">約{next.minutes}分</span>}
           </p>
-          <h3 style={{ margin: "2px 0 6px" }}>{next.name}</h3>
           {nextMissing.length === 0 ? (
-            <p className="small">✅ 今の在庫で作れます。</p>
+            <p className="next-text">✅ 今の在庫で作れます</p>
           ) : (
             <>
-              <p className="small lack">買い足す食材：{nextMissing.map(fmtMissing).join("、")}</p>
-              <button className="secondary small-btn" onClick={() => onAddShopping(nextMissing, next.name)}>
-                🛒 買い物リストに入れる
-              </button>
+              <p className="next-text">買い足す食材：</p>
+              <div className="chips">
+                {nextMissing.map((m) => (
+                  <span key={m.name} className="ing need">
+                    {m.name} {fmtAmount(m.amount, m.unit)}
+                  </span>
+                ))}
+              </div>
             </>
           )}
+          <div className="btn-row">
+            <button onClick={() => onCook(next)}>🍳 作った</button>
+            {nextMissing.length > 0 && (
+              <button className="secondary" onClick={() => onAddShopping(nextMissing, next.name)}>
+                🛒 買い物リストへ
+              </button>
+            )}
+          </div>
         </div>
+      ) : (
+        all.length > 0 && <div className="notice info">この献立はすべて作り終えました。おつかれさまでした！「新しく提案」から次の献立を作れます。</div>
       )}
-      {allDone && <div className="notice info">この献立はすべて作り終えました。おつかれさまでした！新しい提案を作れます。</div>}
+
+      {plan.comment && plan.source === "claude" && <p className="muted small">💬 {plan.comment}</p>}
+
+      {/* 材料の札の色の説明（全レシピ共通なので1回だけ） */}
+      <p className="legend">
+        材料の色：
+        <span className="ing have mini">✓ 在庫あり</span>
+        <span className="ing need mini">買う</span>
+        <span className="ing seasoning mini">調味料</span>
+      </p>
 
       {plan.days.map((day) => (
         <section key={day.day}>
-          <div className="day-title">
-            <h2>{day.day}日目</h2>
+          <h2 className="day-head">
+            <span className="day-pill">{day.day}日目</span>
             <span className="muted small">
               {formatShort(addDays(plan.createdOn, day.day - 1))}
-              {day.day === 1 && "（今日）"}
+              {day.day === 1 && "・今日"}
             </span>
-          </div>
+          </h2>
           {day.recipes.map((r) => (
             <RecipeCard
               key={r.id}
               recipe={r}
               items={items}
               done={plan.doneRecipeIds.includes(r.id)}
+              isNext={r.id === next?.id}
               onCook={() => onCook(r)}
               onAddShopping={onAddShopping}
             />
@@ -70,17 +106,17 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
 
       {plan.shopping.length > 0 && (
         <div className="card">
-          <h3>この献立で買い足す食材（全体）</h3>
-          <ul>
+          <h3>🛒 この献立で買い足す食材</h3>
+          <div className="chips">
             {plan.shopping.map((s, i) => (
-              <li key={i}>
-                {s.name} {s.amount !== null ? `${s.amount}${s.unit}` : s.unit}
-                {s.forRecipe && <span className="muted small">（{s.forRecipe}）</span>}
-              </li>
+              <span key={i} className="ing need">
+                {s.name} {s.amount !== null ? fmtAmount(s.amount, s.unit) : s.unit}
+              </span>
             ))}
-          </ul>
+          </div>
           <button
             className="secondary full"
+            style={{ marginTop: 10 }}
             onClick={() =>
               onAddShopping(
                 plan.shopping.map((s) => ({ name: s.name, amount: s.amount ?? 0, unit: s.unit, forRecipe: s.forRecipe })),
@@ -88,16 +124,12 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
               )
             }
           >
-            🛒 全部を買い物リストに入れる
+            全部を買い物リストに入れる
           </button>
         </div>
       )}
     </div>
   );
-}
-
-function fmtMissing(m: Missing): string {
-  return m.amount > 0 ? `${m.name} ${m.amount}${m.unit}` : m.name;
 }
 
 /** 量の表示：0.5 → 1/2 のように読みやすくします */
@@ -112,67 +144,74 @@ function RecipeCard({
   recipe,
   items,
   done,
+  isNext,
   onCook,
   onAddShopping,
 }: {
   recipe: Recipe;
   items: Ingredient[];
   done: boolean;
+  isNext: boolean;
   onCook: () => void;
   onAddShopping: Props["onAddShopping"];
 }) {
+  // 作り終えたレシピは、名前だけの小さな行にします
+  if (done) {
+    return (
+      <div className="card recipe done-card">
+        <span>✓ {recipe.name}</span>
+        <span className="muted small">作りました</span>
+      </div>
+    );
+  }
+
   const missing = missingForRecipe(recipe, items);
   return (
-    <div className="card recipe" style={done ? { opacity: 0.7 } : undefined}>
+    <div className={`card recipe ${isNext ? "is-next" : ""}`}>
       <div className="card-row">
         <h3>{recipe.name}</h3>
-        <span className="muted small">⏱ {recipe.minutes !== null ? `約${recipe.minutes}分` : "時間不明"}</span>
+        {recipe.minutes !== null && <span className="time-pill">約{recipe.minutes}分</span>}
       </div>
-      {recipe.why && <p className="small">💡 {recipe.why}</p>}
+      {recipe.why && <p className="why">💡 {recipe.why}</p>}
 
-      <strong className="small">材料（1人分）</strong>
-      <ul className="small">
+      <div className="chips">
         {recipe.ingredients.map((ing, i) => {
+          if (isUntracked(ing)) {
+            return (
+              <span key={i} className="ing seasoning">
+                {ing.name} {ing.unit}
+              </span>
+            );
+          }
           const lack = missing.find((m) => m.name === ing.name && m.unit === ing.unit);
-          const have = isUntracked(ing) ? null : stockAmount(items, ing.name, ing.unit);
           return (
-            <li key={i}>
-              {ing.name} {fmtAmount(ing.amount, ing.unit)}{" "}
-              {isUntracked(ing) ? (
-                <span className="muted">（調味料など）</span>
-              ) : lack ? (
-                <span className="lack">（不足 {fmtAmount(lack.amount, lack.unit)}）</span>
-              ) : (
-                <span className="done-mark">（在庫あり{have?.uncomparable ? "・単位違い" : ""}）</span>
-              )}
-            </li>
+            <span key={i} className={`ing ${lack ? "need" : "have"}`}>
+              {lack ? "買う " : "✓ "}
+              {ing.name} {fmtAmount(ing.amount, ing.unit)}
+            </span>
           );
         })}
-      </ul>
+      </div>
 
-      <details open={!done}>
-        <summary>作り方</summary>
-        <ol className="small">
+      <details open={isNext}>
+        <summary>作り方（{recipe.steps.length}手順）</summary>
+        <ol className="steps">
           {recipe.steps.map((s, i) => (
             <li key={i}>{s}</li>
           ))}
         </ol>
       </details>
 
-      {done ? (
-        <p className="done-mark">✓ 作りました</p>
-      ) : (
-        <div className="btn-row">
-          {missing.length > 0 && (
-            <button className="secondary small-btn" onClick={() => onAddShopping(missing, recipe.name)}>
-              🛒 不足分を買い物リストへ
-            </button>
-          )}
-          <button className="small-btn" onClick={onCook}>
-            🍳 作った
+      <div className="btn-row">
+        <button className={isNext ? "" : "secondary"} onClick={onCook}>
+          🍳 作った
+        </button>
+        {missing.length > 0 && (
+          <button className="ghost" onClick={() => onAddShopping(missing, recipe.name)}>
+            🛒 不足分をリストへ
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

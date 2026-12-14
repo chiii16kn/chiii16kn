@@ -8,6 +8,7 @@
 
 import { useRef, useState } from "react";
 import { useStore } from "@/components/StoreProvider";
+import { PageHeader } from "@/components/PageHeader";
 import { exportData, importData, emptyData } from "@/lib/storage";
 import { includesIngredient } from "@/lib/normalize";
 import type { Settings } from "@/lib/types";
@@ -73,7 +74,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <h1>⚙️ 設定</h1>
+      <PageHeader icon="⚙️" title="設定" sub="苦手な食材・アレルギーと、データのバックアップ" />
 
       <h2>アレルギーの食材</h2>
       <p className="muted small">提案から必ず外します。Claudeへの依頼文にも「絶対に使わない」と書きます。</p>

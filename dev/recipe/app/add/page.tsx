@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useStore } from "@/components/StoreProvider";
+import { PageHeader } from "@/components/PageHeader";
 import { ItemForm } from "@/components/ItemForm";
 import { createItem } from "@/lib/inventory";
 import { quickCandidates } from "@/lib/quickAdd";
@@ -41,7 +42,7 @@ export default function AddPage() {
 
   return (
     <>
-      <h1>➕ 食材を追加</h1>
+      <PageHeader icon="➕" title="食材を追加" sub="よく買う物はタップ1回。レシートからまとめて追加もできます" />
 
       <h2>よく買う食材（タップで追加）</h2>
       <p className="muted small">買った日は今日、量は前回と同じで入ります。違うときはあとで冷蔵庫の画面から直せます。</p>

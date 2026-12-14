@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useStore } from "@/components/StoreProvider";
+import { PageHeader } from "@/components/PageHeader";
 import { createItem } from "@/lib/inventory";
 import { addToStore } from "@/lib/actions";
 import { amountToBuy } from "@/lib/planUtils";
@@ -47,7 +48,7 @@ export default function ShoppingPage() {
 
   return (
     <>
-      <h1>🛒 買い物リスト</h1>
+      <PageHeader icon="🛒" title="買い物リスト" sub="買った物にチェックして、まとめて冷蔵庫へ入れます" />
       {list.length === 0 ? (
         <div className="card">
           <p>買い物リストは空です。</p>

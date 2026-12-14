@@ -9,6 +9,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/components/StoreProvider";
+import { PageHeader } from "@/components/PageHeader";
 import { ClaudeBridge } from "@/components/ClaudeBridge";
 import { buildReceiptPrompt, parseReceiptResponse, rowToItemInput, type ReceiptRow } from "@/lib/receipt";
 import { createItem } from "@/lib/inventory";
@@ -55,7 +56,7 @@ export default function ReceiptPage() {
     const high = rows.filter((r) => !r.low);
     return (
       <>
-        <h1>🧾 読み取り結果の確認</h1>
+        <PageHeader icon="🧾" title="読み取り結果の確認" sub="黄色の行だけ確かめて、登録してください" />
         {warnings.map((w, i) => (
           <p key={i} className="notice small">
             {w}
@@ -99,7 +100,7 @@ export default function ReceiptPage() {
   // ---------- 読み取り前：Claude とのやり取り ----------
   return (
     <>
-      <h1>🧾 レシート読み取り</h1>
+      <PageHeader icon="🧾" title="レシート読み取り" sub="Claudeアプリでレシートの写真を読み取ってもらいます" />
       <p className="small">
         レシートの写真をClaudeアプリで読み取ってもらい、結果をここに貼り付けます。読み取りはお使いのClaude（Proプラン）の中で行うので、追加の料金はかかりません。
       </p>
