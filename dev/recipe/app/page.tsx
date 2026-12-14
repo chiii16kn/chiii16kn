@@ -185,7 +185,7 @@ export default function FridgePage() {
               2日以内
             </span>
             <span>
-              <i style={{ background: "#fff", boxShadow: "inset 0 0 0 1px var(--line)" }} />
+              <i style={{ background: "var(--card)", boxShadow: "inset 0 0 0 1px var(--line)" }} />
               まだ大丈夫
             </span>
           </p>

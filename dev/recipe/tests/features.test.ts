@@ -461,3 +461,26 @@ describe("バックアップの声かけ", () => {
     expect(backupDue({ lastBackup: "2026-12-10" }, 8, TODAY)).toEqual({ due: false, days: 5 });
   });
 });
+
+// ------------------------------------------------------------
+// 3回目の見直し：ダークモード
+// ------------------------------------------------------------
+import { readFileSync } from "node:fs";
+
+describe("ダークモードの色", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  const block = (start: number) => css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
+  const light = block(css.indexOf(":root {"));
+  const darkStart = css.indexOf("@media (prefers-color-scheme: dark)");
+  const dark = block(css.indexOf(":root {", darkStart));
+  const names = (s: string) => [...s.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]);
+  it("明るい色の名前はすべて、暗い色でも決めてある（色の付け忘れがない）", () => {
+    const notColor = ["--radius", "--safe-bottom"];
+    const missing = names(light).filter((n) => !notColor.includes(n) && !names(dark).includes(n));
+    expect(missing).toEqual([]);
+  });
+  it("画面の部品に、白（#fff）の背景を直接書いていない（ダークで白く光らないように）", () => {
+    const rest = css.slice(css.indexOf("}", darkStart));
+    expect(rest).not.toMatch(/background:\s*#fff\b/i);
+  });
+});
