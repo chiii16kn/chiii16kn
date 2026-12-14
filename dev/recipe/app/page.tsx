@@ -1,33 +1,25 @@
 "use client";
 // ============================================================
 // 「冷蔵庫」画面（トップ）です。
-// 見やすさのために、次の順で並べています。
-//   1. 次にすること（今いちばんやるとよいことを1つだけ）
-//   2. 急ぎ具合ごとの件数（色付きのまとめ）
-//   3. 食材の一覧：急ぎ具合でグループ分けし、1行ずつ細く表示
-// 食材の行をタップすると、「使った分を減らす」「編集」「期限の理由」が出ます。
+//   1. 大きな案内カード：今いちばんやるとよいことを1つだけ
+//   2. 食材のタイル：絵文字＋名前＋残り日数。タイルの色が急ぎ具合
+//        ピンク＝目安を過ぎた／ピーチ＝今日まで／レモン＝2日以内／白＝まだ大丈夫
+//   3. 右下の「＋」：食材を追加
+// タイルをタップすると、「使った」「編集」ができる小窓が開きます。
 // ============================================================
 
 import Link from "next/link";
 import { useState } from "react";
 import { useStore } from "@/components/StoreProvider";
 import { Disclaimer } from "@/components/Disclaimer";
-import { PageHeader } from "@/components/PageHeader";
 import { Sheet } from "@/components/Sheet";
 import { ItemForm } from "@/components/ItemForm";
-import { prioritize, urgencyOf, type PrioritizedItem, type Urgency } from "@/lib/priority";
+import { prioritize, urgencyOf, type PrioritizedItem } from "@/lib/priority";
 import { removeItem, roundAmount, subtract, updateItem } from "@/lib/inventory";
 import { formatShort } from "@/lib/dates";
 import { nextRecipe } from "@/lib/planUtils";
+import { foodEmoji } from "@/lib/foodEmoji";
 import type { Ingredient } from "@/lib/types";
-
-/** グループの見出しと説明。上から順に表示します */
-const GROUPS: { key: Urgency; label: string; note: string }[] = [
-  { key: "over", label: "目安を過ぎた", note: "食べる前に、見た目・においをよく確かめてください" },
-  { key: "today", label: "今日まで", note: "今日のうちに使いましょう" },
-  { key: "soon", label: "2日以内", note: "近いうちに使いましょう" },
-  { key: "ok", label: "まだ余裕あり", note: "" },
-];
 
 export default function FridgePage() {
   const { data, update, ready, today, notify } = useStore();
@@ -38,7 +30,9 @@ export default function FridgePage() {
   const list = prioritize(data.items, today);
   const selected = list.find((p) => p.item.id === selectedId) ?? null;
   const needAdvice = list.filter((p) => p.expiry.needsAdvice).length;
-  const counts = Object.fromEntries(GROUPS.map((g) => [g.key, list.filter((p) => urgencyOf(p.daysLeft) === g.key).length])) as Record<Urgency, number>;
+  // 2つのグループに分けます：早めに使う（2日以内・過ぎた物）／まだ大丈夫
+  const early = list.filter((p) => urgencyOf(p.daysLeft) !== "ok");
+  const later = list.filter((p) => urgencyOf(p.daysLeft) === "ok");
 
   /** 削除して、数秒間は「取り消す」で元に戻せるようにします */
   function remove(item: Ingredient, message: string) {
@@ -48,51 +42,86 @@ export default function FridgePage() {
 
   return (
     <>
-      <PageHeader icon="🧊" title="冷蔵庫" sub="期限の目安が近い順に並んでいます" />
-      <NextAction />
-      <Disclaimer />
+      <header className="page-header">
+        <div>
+          <h1>冷蔵庫</h1>
+          <p className="page-sub">
+            {formatShort(today)}・{list.length}品
+          </p>
+        </div>
+      </header>
 
-      {list.length > 0 && (
+      {list.length === 0 ? (
+        <div className="card empty">
+          <div className="big-emoji">🧊</div>
+          <p>
+            <strong>冷蔵庫はからっぽです</strong>
+          </p>
+          <p className="muted small">右下の「＋」から、買った食材を入れましょう。</p>
+          <Link className="btn full" href="/add" style={{ marginTop: 10 }}>
+            ＋ 食材を入れる
+          </Link>
+        </div>
+      ) : (
         <>
-          {/* 急ぎ具合ごとの件数 */}
-          <div className="summary" aria-label="急ぎ具合ごとの件数">
-            {GROUPS.map((g) => (
-              <div key={g.key} className={`summary-tile ${g.key} ${counts[g.key] === 0 ? "zero" : ""}`}>
-                <span className="summary-num">{counts[g.key]}</span>
-                <span className="summary-label">{g.label}</span>
-              </div>
-            ))}
-          </div>
+          <Hero />
+          <Disclaimer />
 
           {needAdvice > 0 && (
-            <Link className="inline-notice" href="/memo">
-              📝 自動で判断できないメモが {needAdvice} 件あります <span className="go">Claudeに相談 ›</span>
+            <Link className="btn secondary full small-btn" href="/memo" style={{ marginBottom: 8 }}>
+              📝 メモの反映をClaudeに相談（{needAdvice}件）
             </Link>
           )}
 
-          <p className="muted small" style={{ margin: "12px 0 0" }}>
-            食材をタップすると「使った」「編集」ができます
+          {early.length > 0 && (
+            <>
+              <h2 className="section-title">
+                早めに使う<span className="count">{early.length}品</span>
+              </h2>
+              <div className="tiles">
+                {early.map((p) => (
+                  <Tile key={p.item.id} p={p} onClick={() => setSelectedId(p.item.id)} />
+                ))}
+              </div>
+            </>
+          )}
+          {later.length > 0 && (
+            <>
+              <h2 className="section-title">
+                まだ大丈夫<span className="count">{later.length}品</span>
+              </h2>
+              <div className="tiles">
+                {later.map((p) => (
+                  <Tile key={p.item.id} p={p} onClick={() => setSelectedId(p.item.id)} />
+                ))}
+              </div>
+            </>
+          )}
+          <p className="legend" style={{ marginTop: 14 }}>
+            <span>
+              <i style={{ background: "var(--pink)" }} />
+              過ぎた
+            </span>
+            <span>
+              <i style={{ background: "var(--peach)" }} />
+              今日まで
+            </span>
+            <span>
+              <i style={{ background: "var(--lemon)" }} />
+              2日以内
+            </span>
+            <span>
+              <i style={{ background: "#fff", boxShadow: "inset 0 0 0 1px var(--line)" }} />
+              まだ大丈夫
+            </span>
           </p>
-          {GROUPS.map((g) => {
-            const rows = list.filter((p) => urgencyOf(p.daysLeft) === g.key);
-            if (rows.length === 0) return null;
-            return (
-              <section key={g.key}>
-                <h2 className={`group-head ${g.key}`}>
-                  {g.label}
-                  <span className="group-count">{rows.length}件</span>
-                </h2>
-                {g.note && <p className="group-note">{g.note}</p>}
-                <ul className="item-list">
-                  {rows.map((p) => (
-                    <ItemRow key={p.item.id} p={p} onClick={() => setSelectedId(p.item.id)} />
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
         </>
       )}
+
+      {/* 右下の大きな「＋」ボタン */}
+      <Link className="fab" href="/add" aria-label="食材を追加">
+        ＋
+      </Link>
 
       {selected && (
         <ItemSheet
@@ -126,78 +155,61 @@ export default function FridgePage() {
   );
 }
 
-/** 今いちばんやるとよいことを1つだけ、大きく出します */
-function NextAction() {
+/** 大きな案内カード：今いちばんやるとよいことを1つだけ出します */
+function Hero() {
   const { data, today } = useStore();
   const urgent = prioritize(data.items, today).filter((p) => p.daysLeft <= 2).length;
   const next = data.plan ? nextRecipe(data.plan) : null;
 
-  let title: string;
-  let text: string;
-  let href: string;
-  let button: string;
-  if (data.items.length === 0) {
-    title = "まずは食材を登録しましょう";
-    text = "よく買う食材は、タップ1回で追加できます。";
-    href = "/add";
-    button = "➕ 食材を追加";
-  } else if (next) {
-    title = `次に作る：${next.name}`;
-    text = "作ったら「作った」を押すと、使った分が在庫から引かれます。";
-    href = "/suggest";
-    button = "🍳 レシピを見る";
-  } else {
-    title = urgent > 0 ? `期限が近い食材が ${urgent} 件あります` : "献立を考えましょう";
-    text = "期限が近い物から使い切れる、数日分の献立を提案します。";
-    href = "/suggest";
-    button = "🍳 レシピを提案してもらう";
+  if (next) {
+    return (
+      <div className="hero mint">
+        <p className="hero-label">次に作るごはん</p>
+        <p className="hero-title">🍳 {next.name}</p>
+        <Link className="btn" href="/suggest">
+          レシピを見る
+        </Link>
+      </div>
+    );
   }
   return (
-    <div className="next-action">
-      <p className="next-label">次にすること</p>
-      <p className="next-title">{title}</p>
-      <p className="next-text">{text}</p>
-      <Link className="btn full" href={href}>
-        {button}
+    <div className="hero">
+      <p className="hero-label">{urgent > 0 ? `早めに使いたい食材が ${urgent} 品` : "今日のごはん、どうしよう？"}</p>
+      <p className="hero-title">使い切れる献立を考えよう</p>
+      <Link className="btn" href="/suggest">
+        ✨ 献立を考える
       </Link>
     </div>
   );
 }
 
-/** 残り日数の短い表示（行の右側の札） */
+/** 残り日数の短い表示 */
 function daysText(daysLeft: number): string {
   if (daysLeft < 0) return `${-daysLeft}日過ぎ`;
-  if (daysLeft === 0) return "今日";
+  if (daysLeft === 0) return "今日まで";
   return `あと${daysLeft}日`;
 }
 
-/** 食材1行分。タップすると詳しい操作が開きます */
-function ItemRow({ p, onClick }: { p: PrioritizedItem; onClick: () => void }) {
-  const { item, daysLeft, daysSincePurchase } = p;
-  const level = urgencyOf(daysLeft);
+/** 食材のタイル1枚 */
+function Tile({ p, onClick }: { p: PrioritizedItem; onClick: () => void }) {
+  const { item, daysLeft } = p;
   return (
-    <li>
-      <button className="item-row" onClick={onClick} aria-label={`${item.name}の操作を開く`}>
-        <span className="item-main">
-          <span className="item-name">{item.name}</span>
-          <span className="item-sub">
-            {item.amount}
-            {item.unit}
-            {item.count !== null && `・${item.count}パック`}
-            {item.memo ? `・📝${item.memo}` : ""}
-            <span className="muted">・買って{daysSincePurchase}日</span>
-          </span>
-        </span>
-        <span className={`days ${level}`}>{daysText(daysLeft)}</span>
-        <span className="chev" aria-hidden>
-          ›
-        </span>
-      </button>
-    </li>
+    <button className={`tile ${urgencyOf(daysLeft)}`} onClick={onClick} aria-label={`${item.name}、${daysText(daysLeft)}。タップで使った・編集`}>
+      <span className="tile-emoji" aria-hidden>
+        {foodEmoji(item.name)}
+      </span>
+      <span className="tile-name">{item.name}</span>
+      <span className="tile-amount">
+        {item.amount}
+        {item.unit}
+      </span>
+      <span className="tile-days">{daysText(daysLeft)}</span>
+      {item.memo && <span className="tile-memo">📝{item.memo}</span>}
+    </button>
   );
 }
 
-/** 食材をタップしたときの小窓：使った分を減らす・期限の理由・編集 */
+/** タイルをタップしたときの小窓：大きなボタンで「使った」、編集、期限の理由 */
 function ItemSheet({
   p,
   today,
@@ -213,11 +225,11 @@ function ItemSheet({
   onDelete: (item: Ingredient) => void;
   onUse: (item: Ingredient, used: number) => void;
 }) {
-  const { item, expiry, daysLeft } = p;
+  const { item, expiry, daysLeft, daysSincePurchase } = p;
   const [editing, setEditing] = useState(false);
+  const [typing, setTyping] = useState(false);
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const level = urgencyOf(daysLeft);
 
   if (editing) {
     return (
@@ -228,66 +240,68 @@ function ItemSheet({
           submitLabel="保存する"
           onSubmit={(v) => onSave(item, v)}
           onDelete={() => {
-            if (window.confirm(`「${item.name}」を在庫から削除しますか？（数秒間は取り消せます）`)) onDelete(item);
+            if (window.confirm(`「${item.name}」を冷蔵庫から削除しますか？（数秒間は取り消せます）`)) onDelete(item);
           }}
         />
       </Sheet>
     );
   }
 
-  // よく使う量はボタンで選べるようにします（g や ml のときは「1g」は出しません）
-  const quick = [
-    { label: `1${item.unit}`, v: 1, show: item.amount > 1 && !["g", "ml"].includes(item.unit) },
-    { label: "半分", v: roundAmount(item.amount / 2), show: true },
-    { label: "全部使った", v: item.amount, show: true },
-  ].filter((q) => q.show);
-
   function use(v: number) {
     if (!Number.isFinite(v) || v <= 0) return setError("0より大きい数を入れてください");
     onUse(item, Math.min(v, item.amount));
   }
 
+  // g や ml のときは「1g使った」は出しません
+  const canOne = item.amount > 1 && !["g", "ml"].includes(item.unit);
+
   return (
-    <Sheet title={item.name} onClose={onClose}>
-      <div className="sheet-summary">
-        <span className="sheet-amount">
+    <Sheet title="" label={item.name} onClose={onClose}>
+      <div className="sheet-hero">
+        <div className="tile-emoji" aria-hidden>
+          {foodEmoji(item.name)}
+        </div>
+        <h2 style={{ margin: "2px 0" }}>{item.name}</h2>
+        <div className="sheet-amount">
           {item.amount}
           {item.unit}
-        </span>
-        <span className={`days ${level}`}>{daysText(daysLeft)}</span>
+        </div>
+        <p className="muted small">
+          目安 {formatShort(expiry.date)}（{daysText(daysLeft)}）・買って{daysSincePurchase}日
+        </p>
       </div>
-      <p className="small">
-        期限の目安：<strong>{formatShort(expiry.date)}</strong>
-        <br />
-        <span className="muted">{expiry.reason}</span>
-      </p>
-      {level === "over" && <p className="small error-text">目安を過ぎています。食べる前に、見た目・におい・表示をよく確かめてください。</p>}
+      {urgencyOf(daysLeft) === "over" && <p className="notice error small">目安を過ぎています。食べる前に、見た目・におい・表示をよく確かめてください。</p>}
 
-      <h3>使った分を減らす</h3>
-      <div className="chips">
-        {quick.map((q) => (
-          <button key={q.label} className="chip" onClick={() => use(q.v)}>
-            {q.label}
-          </button>
-        ))}
+      <h3>どれくらい使った？</h3>
+      <div className="big-grid">
+        {canOne && <button onClick={() => use(1)}>1{item.unit}</button>}
+        <button onClick={() => use(roundAmount(item.amount / 2))}>半分</button>
+        <button onClick={() => use(item.amount)}>ぜんぶ</button>
+        <button className="secondary" onClick={() => setTyping(true)}>
+          量を入れる
+        </button>
       </div>
-      <form
-        className="inline-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          use(value === "" ? NaN : Number(value));
-        }}
-      >
-        <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder={`使った量（${item.unit}）`} aria-label={`使った量（${item.unit}）`} />
-        <button type="submit">減らす</button>
-      </form>
+      {typing && (
+        <form
+          className="inline-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            use(value === "" ? NaN : Number(value));
+          }}
+        >
+          <input autoFocus inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder={`使った量（${item.unit}）`} aria-label={`使った量（${item.unit}）`} />
+          <button type="submit">減らす</button>
+        </form>
+      )}
       {error && <p className="error-text">{error}</p>}
-      <p className="muted small">量が0になったら在庫から外します（数秒間は取り消せます）。</p>
 
-      <hr />
-      <button className="secondary full" onClick={() => setEditing(true)}>
-        ✏️ 量・日付・メモを編集
+      <button className="secondary full" style={{ marginTop: 16 }} onClick={() => setEditing(true)}>
+        ✏️ 量・日付・メモを直す
       </button>
+      <details style={{ marginTop: 8 }}>
+        <summary>期限の目安の理由</summary>
+        <p className="small muted">{expiry.reason}</p>
+      </details>
     </Sheet>
   );
 }

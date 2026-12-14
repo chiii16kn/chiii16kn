@@ -100,10 +100,7 @@ export default function ReceiptPage() {
   // ---------- 読み取り前：Claude とのやり取り ----------
   return (
     <>
-      <PageHeader icon="🧾" title="レシート読み取り" sub="Claudeアプリでレシートの写真を読み取ってもらいます" />
-      <p className="small">
-        レシートの写真をClaudeアプリで読み取ってもらい、結果をここに貼り付けます。読み取りはお使いのClaude（Proプラン）の中で行うので、追加の料金はかかりません。
-      </p>
+      <PageHeader icon="🧾" title="レシート読み取り" sub="Claudeアプリで写真を読み取って、結果を貼り付けます（追加料金なし）" />
       <div className="card">
         <ClaudeBridge
           getPrompt={() => buildReceiptPrompt(today)}

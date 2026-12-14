@@ -7,9 +7,8 @@ export function PageHeader({ icon, title, sub, right }: { icon: string; title: s
   return (
     <header className="page-header">
       <div>
-        <h1>
-          <span aria-hidden>{icon}</span> {title}
-        </h1>
+        {/* 見出しはすっきり見せるため文字だけにしています（icon は使っていません） */}
+        <h1 data-icon={icon}>{title}</h1>
         {sub && <p className="page-sub">{sub}</p>}
       </div>
       {right}
