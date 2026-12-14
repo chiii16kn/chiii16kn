@@ -5,7 +5,18 @@
 //   ・部品（/_next/static/ の JS・CSS）：名前に版番号が入っているので、保存した物をそのまま使う
 // データ（冷蔵庫の中身）はもともと端末の中（localStorage）にあるので、通信は要りません。
 // ============================================================
-const CACHE = "meguru-v1";
+const CACHE = "meguru-v2";
+// 保存しておく部品の数の上限（アプリを更新するたびに古い部品が増え続けないように）
+const MAX_ENTRIES = 120;
+
+/** 保存が多くなりすぎたら、古い物から消します（画面のページは残します） */
+async function trim() {
+  const cache = await caches.open(CACHE);
+  const keys = await cache.keys();
+  const assets = keys.filter((k) => new URL(k.url).pathname.startsWith("/_next/static/"));
+  const extra = keys.length - MAX_ENTRIES;
+  for (const k of assets.slice(0, Math.max(0, extra))) await cache.delete(k);
+}
 const PAGES = ["/", "/suggest", "/recipes", "/shopping", "/records", "/add", "/settings", "/memo", "/receipt"];
 
 self.addEventListener("install", (event) => {
@@ -41,7 +52,7 @@ self.addEventListener("fetch", (event) => {
           fetch(req).then((res) => {
             if (res.ok) {
               const copy = res.clone();
-              caches.open(CACHE).then((c) => c.put(req, copy));
+              caches.open(CACHE).then((c) => c.put(req, copy)).then(trim);
             }
             return res;
           }),

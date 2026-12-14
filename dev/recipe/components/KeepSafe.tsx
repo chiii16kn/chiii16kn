@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useStore } from "./StoreProvider";
 import { backupDue } from "@/lib/servings";
+import { hasDemoItems } from "@/lib/demo";
 
 const TIP_KEY = "meguru:install-tip-hidden";
 
@@ -81,7 +82,8 @@ export function InstallTip() {
 export function BackupTip() {
   const { data, today } = useStore();
   const { due, days } = backupDue(data.settings, data.items.length, today);
-  if (!due) return null;
+  // 見本の冷蔵庫を表示中は、バックアップをすすめません（見本のデータなので）
+  if (!due || hasDemoItems(data)) return null;
   return (
     <div className="notice warn" role="note">
       <span>
