@@ -8,9 +8,14 @@
 //   余った玉ねぎが後日の料理に回る、という流れが自然にできます。
 //
 // レシピの点数の付け方：
-//   ・在庫にある食材を使うほど加点。期限が近い食材ほど大きく加点
+//   ・在庫にある食材を使うほど加点。「期限が近い × 在庫の何割を使うか」で大きく加点
+//     （今日まで→最大8点、あと1日→最大6点…。少しだけ使うより、まとめて使い切るほうが高い）
 //   ・在庫にない食材（買い足しが必要）は減点
-//   ・最近食べていない食材を使うと少し加点
+//   ・前の日の残りを使い切ると少し加点
+//   ・最近作った料理は減点、1日2品なら「主菜＋副菜・汁物」の組み合わせを加点
+//   ・ほうれん草→小松菜のような「代わりの食材」は、期限が近いほうを選んで置きかえます
+// さらに、早めに使う食材（期限まで2日以内）を使えるレシピがあれば、必ずそこから選びます。
+// 目安を過ぎた食材は、安全のため献立に入れません（実物を確かめてから使ってもらいます）。
 // ============================================================
 
 import { addDays, diffDays } from "./dates";
@@ -19,8 +24,9 @@ import { sameIngredient } from "./normalize";
 import { prioritize } from "./priority";
 import { avoidedIn, isUntracked } from "./planUtils";
 import { SAMPLE_RECIPES } from "./sampleRecipes";
+import { adaptRecipe, rowsFor, urgencyWeight, type Swap } from "./recipeMatch";
+import { notRecentlyEaten, recentMeals } from "./history";
 import type { AppData, DateString, Plan, PlanDay, Recipe } from "./types";
-import { notRecentlyEaten } from "./history";
 
 export interface TrialOptions {
   /** 何日分の献立にするか（1〜5） */
@@ -40,26 +46,39 @@ interface SimStock {
   expiry: DateString;
   /** この献立の中ですでに一部使ったか（「残りを使い切る」の説明用） */
   usedInPlan: boolean;
+  /** はじめの量（ほんの少しだけ残った物を「必ず使う」に数えないため） */
+  orig: number;
 }
 
 type RecipeBase = Omit<Recipe, "why">;
 
+/** お試しの献立に使うレシピの候補：見本＋保存したレシピ（同じ id は1つに） */
+export function trialCandidates(saved: Recipe[] = []): RecipeBase[] {
+  const out: RecipeBase[] = [...SAMPLE_RECIPES];
+  for (const r of saved) {
+    if (!out.some((x) => x.id === r.id) && r.ingredients.some((i) => !isUntracked(i))) out.push(r);
+  }
+  return out;
+}
+
 export function buildTrialPlan(
-  data: Pick<AppData, "items" | "settings" | "history" | "buyStats">,
+  data: Pick<AppData, "items" | "settings" | "history" | "buyStats"> & { saved?: Recipe[] },
   today: DateString,
   opts: TrialOptions,
-  recipes: RecipeBase[] = SAMPLE_RECIPES,
+  recipes: RecipeBase[] = trialCandidates(data.saved),
 ): Plan {
   const days = Math.min(5, Math.max(1, Math.round(opts.days)));
   const perDay = Math.min(2, Math.max(1, Math.round(opts.perDay)));
-
   // 苦手・アレルギーの食材を含むレシピは、最初から候補に入れません
   const candidates = recipes.filter((r) => avoidedIn(r, data.settings).length === 0);
   const fresh = notRecentlyEaten(data, today);
+  const recentNames = recentMeals(data.history, today, 3).map((m) => m.recipeName);
 
-  const sim: SimStock[] = prioritize(data.items, today)
-    .filter((p) => p.item.amount > 0)
-    .map((p) => ({ name: p.item.name, amount: p.item.amount, unit: p.item.unit, expiry: p.expiry.date, usedInPlan: false }));
+  const ordered = prioritize(data.items, today).filter((p) => p.item.amount > 0);
+  const expired = ordered.filter((p) => p.daysLeft < 0).map((p) => p.item.name);
+  const sim: SimStock[] = ordered
+    .filter((p) => p.daysLeft >= 0)
+    .map((p) => ({ name: p.item.name, amount: p.item.amount, unit: p.item.unit, expiry: p.expiry.date, usedInPlan: false, orig: p.item.amount }));
 
   const chosen = new Set<string>();
   const planDays: PlanDay[] = [];
@@ -69,35 +88,57 @@ export function buildTrialPlan(
     const dayDate = addDays(today, d - 1);
     const dayRecipes: Recipe[] = [];
     for (let slot = 0; slot < perDay; slot++) {
-      let best: { r: RecipeBase; score: number } | null = null;
-      for (const r of candidates) {
-        if (chosen.has(r.id)) continue;
-        const score = scoreRecipe(r, sim, dayDate, opts.allowShopping, fresh);
+      // 「必ず使う」食材：その日から見て期限まで2日以内で、まだ2割以上残っている物
+      const must = sim.filter((x) => x.amount > 0 && x.amount >= x.orig * 0.2 && diffDays(dayDate, x.expiry) <= 2);
+      type Pick = { r: RecipeBase; swaps: Swap[]; score: number };
+      let best: Pick | null = null;
+      let bestMust: Pick | null = null;
+      for (const base of candidates) {
+        if (chosen.has(base.id)) continue;
+        const { recipe: r, swaps } = adaptRecipe(base, sim);
+        let score = scoreRecipe(r, sim, dayDate, opts.allowShopping, fresh);
         if (score === null) continue; // 買い足しなしでは作れない
-        if (!best || score > best.score) best = { r, score };
+        if (recentNames.includes(r.name)) score -= 1.5;
+        if (slot > 0) score += kindBonus(dayRecipes[0].kind, r.kind);
+        const pick = { r, swaps, score };
+        if (!best || score > best.score) best = pick;
+        const usesMust = r.ingredients.some((i) => !isUntracked(i) && rowsFor(must, i.name, i.unit).length > 0);
+        if (usesMust && (!bestMust || score > bestMust.score)) bestMust = pick;
       }
-      // 2品目は、在庫を十分に使う物があるときだけ足します
-      if (!best || (slot > 0 && best.score < 1)) break;
+      // 早めに使う食材を使えるレシピがあれば、点数に関係なくそちらを優先します（使い忘れを防ぐため）
+      if (bestMust) best = bestMust;
+      // 2品目は、在庫を十分に使う物（または早めに使う食材を使う物）があるときだけ足します
+      if (!best || (slot > 0 && best.score < 1 && best !== bestMust)) break;
       chosen.add(best.r.id);
-      const why = consume(best.r, sim, dayDate, fresh, shopping);
+      const why = consume(best.r, sim, dayDate, fresh, shopping, best.swaps);
       dayRecipes.push({ ...best.r, id: `${best.r.id}-d${d}`, why });
     }
     if (dayRecipes.length) planDays.push({ day: d, recipes: dayRecipes });
   }
 
-  const comment =
-    planDays.length === 0
-      ? opts.allowShopping
+  const notes: string[] = [];
+  if (planDays.length === 0) {
+    notes.push(
+      opts.allowShopping
         ? "見本のレシピの中に、条件に合うものがありませんでした。"
-        : "今の在庫だけで作れる見本のレシピがありませんでした。「買い足しOK」にすると提案できることがあります。"
-      : "お試しモードの提案です（アプリに入っている見本のレシピから選んでいます）。";
-
-  return { createdOn: today, source: "trial", days: planDays, shopping, comment, doneRecipeIds: [] };
+        : "今の在庫だけで作れる見本のレシピがありませんでした。「買い物してもいい」にすると提案できることがあります。",
+    );
+  } else {
+    notes.push("アプリに入っている見本のレシピから、期限が近い食材を先に使うように選びました。");
+  }
+  if (expired.length) {
+    notes.push(`目安を過ぎた${[...new Set(expired)].join("・")}は献立に入れていません。見た目・においを確かめてから使ってください。`);
+  }
+  return { createdOn: today, source: "trial", days: planDays, shopping, comment: notes.join(""), doneRecipeIds: [] };
 }
 
-/** 在庫から、その材料に使える行を探します（期限が近い順に並んでいる前提） */
-function matchRows(sim: SimStock[], name: string, unit: string): SimStock[] {
-  return sim.filter((s) => s.amount > 0 && sameIngredient(s.name, name) && convertAmount(1, s.unit, unit) !== null);
+/** 1日2品のとき、主菜（主食）と副菜・汁物の組み合わせを優先します */
+function kindBonus(first: Recipe["kind"], second: Recipe["kind"]): number {
+  if (!first || !second) return 0;
+  const heavy = (k: string) => k === "主菜" || k === "主食";
+  if (heavy(first) && heavy(second)) return -2;
+  if (heavy(first) !== heavy(second)) return 1;
+  return first === second ? -1 : 0;
 }
 
 /** レシピの点数。買い足しなしで作れない場合は null */
@@ -105,17 +146,20 @@ function scoreRecipe(r: RecipeBase, sim: SimStock[], dayDate: DateString, allowS
   let score = 0;
   for (const ing of r.ingredients) {
     if (isUntracked(ing) || ing.amount === null) continue;
-    const rows = matchRows(sim, ing.name, ing.unit);
+    const rows = rowsFor(sim, ing.name, ing.unit);
     const have = rows.reduce((s, x) => s + (convertAmount(x.amount, x.unit, ing.unit) ?? 0), 0);
     const cover = Math.min(1, have / ing.amount);
     if (cover < 1 && !allowShopping) return null;
     if (rows.length) {
-      // 期限までの日数（その日から見て）。近いほど重みが大きい：0日→4点、1日→2.5点、3日→1.75点…
       const left = Math.max(0, diffDays(dayDate, rows[0].expiry));
-      score += cover * (1 + 3 / (left + 1));
+      // 在庫の何割を使うか × 急ぎ具合。期限が近い物を「たくさん」使うほど高い点になります
+      // （ほんの少しだけ使うレシピを何品も並べるより、まとめて使い切るほうを選ぶため）
+      score += cover * (1 + urgencyWeight(left) * Math.sqrt(Math.min(1, ing.amount / Math.max(have, 0.0001))));
+      // 前の日の残りを使い切れるなら、少し加点
+      if (rows[0].usedInPlan) score += 0.5;
     }
     if (cover < 1) {
-      score -= 0.8 * (1 - cover);
+      score -= 2.5 * (1 - cover);
       if (fresh.some((f) => sameIngredient(f, ing.name)) && rows.length === 0) score += 0.5;
     }
   }
@@ -123,14 +167,21 @@ function scoreRecipe(r: RecipeBase, sim: SimStock[], dayDate: DateString, allowS
 }
 
 /** 選んだレシピの分を「紙の冷蔵庫」から引き、足りない分を買い足しリストに入れます。選んだ理由を返します */
-function consume(r: RecipeBase, sim: SimStock[], dayDate: DateString, fresh: string[], shopping: Plan["shopping"]): string {
+function consume(
+  r: RecipeBase,
+  sim: SimStock[],
+  dayDate: DateString,
+  fresh: string[],
+  shopping: Plan["shopping"],
+  swaps: Swap[],
+): string {
   const urgent: string[] = [];
   const leftovers: string[] = [];
   const freshUsed: string[] = [];
   for (const ing of r.ingredients) {
     if (isUntracked(ing) || ing.amount === null) continue;
     let need = ing.amount;
-    const rows = matchRows(sim, ing.name, ing.unit);
+    const rows = rowsFor(sim, ing.name, ing.unit);
     for (const row of rows) {
       if (need <= 0) break;
       const avail = convertAmount(row.amount, row.unit, ing.unit) ?? 0;
@@ -157,6 +208,7 @@ function consume(r: RecipeBase, sim: SimStock[], dayDate: DateString, fresh: str
   const parts: string[] = [];
   if (urgent.length) parts.push(`期限が近い${urgent.join("・")}を使います`);
   if (leftovers.length) parts.push(`前の日の残りの${leftovers.join("・")}を使い切ります`);
+  if (swaps.length) parts.push(swaps.map((s) => `${s.from}の代わりに${s.to}を使います`).join("。"));
   if (freshUsed.length) parts.push(`最近食べていない${freshUsed.join("・")}を取り入れます`);
   if (!parts.length) parts.push("今ある食材を活かせるレシピです");
   return parts.join("。") + "。";

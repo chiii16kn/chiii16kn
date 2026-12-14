@@ -10,6 +10,7 @@ import { Sheet } from "./Sheet";
 import { useStore } from "./StoreProvider";
 import { fmtAmount } from "./PlanView";
 import { applyCook, applyTidy, draftUsages, type TidyEdit } from "@/lib/cook";
+import { foodEmoji } from "@/lib/foodEmoji";
 import type { Recipe } from "@/lib/types";
 
 export function CookFlow({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
@@ -35,12 +36,13 @@ export function CookFlow({ recipe, onClose }: { recipe: Recipe; onClose: () => v
       return setError(`「${drafts[bad].ingredient.name}」の使った量を入れてください（使わなかったら 0）`);
     }
     setError(null);
-    update((d) => applyCook(d, recipe, parsed, today).data);
-    // 在庫から引いた食材（余りの整理で表示する物）
-    const ids = [...new Set(parsed.filter((p) => p.itemId && p.amount && p.amount > 0).map((p) => p.itemId as string))];
-    notify(`「${recipe.name}」を作りました。在庫から引きました`);
-    if (ids.length === 0) onClose();
-    else setTouched(ids);
+    // 先に結果を計算しておき、同じ結果でデータを書き換えます（整理する食材を画面にも使うため）
+    const result = applyCook(data, recipe, parsed, today);
+    update(() => result.data);
+    const usedUp = result.usedUp.length ? `（${result.usedUp.join("・")}は使い切りました♻️）` : "";
+    notify(`🎉「${recipe.name}」を作りました！${usedUp}`);
+    if (result.touchedIds.length === 0) onClose();
+    else setTouched(result.touchedIds);
   }
 
   return (
@@ -112,39 +114,47 @@ function TidyStep({ itemIds, onClose }: { itemIds: string[]; onClose: () => void
   const { data, update, today, notify } = useStore();
   const items = data.items.filter((x) => itemIds.includes(x.id));
   const [edits, setEdits] = useState<(Omit<TidyEdit, "amount"> & { amount: string; name: string; unit: string })[]>(() =>
-    items.map((x) => ({ itemId: x.id, name: x.name, unit: x.unit, amount: String(x.amount), memo: x.memo, remove: x.amount <= 0 })),
+    items.map((x) => ({ itemId: x.id, name: x.name, unit: x.unit, amount: String(x.amount), memo: x.memo, status: "keep" as const })),
   );
   const [error, setError] = useState<string | null>(null);
 
   function save() {
-    const parsed: TidyEdit[] = edits.map((e) => ({ itemId: e.itemId, amount: Number(e.amount), memo: e.memo, remove: e.remove }));
-    const bad = parsed.findIndex((p, i) => !p.remove && (edits[i].amount.trim() === "" || !Number.isFinite(p.amount) || p.amount < 0));
+    const parsed: TidyEdit[] = edits.map((e) => ({ itemId: e.itemId, amount: Number(e.amount), memo: e.memo, status: e.status }));
+    const bad = parsed.findIndex((p, i) => p.status === "keep" && (edits[i].amount.trim() === "" || !Number.isFinite(p.amount) || p.amount < 0));
     if (bad >= 0) return setError(`「${edits[bad].name}」の残りの量を数で入れてください`);
-    update((d) => ({ ...d, items: applyTidy(d.items, parsed, today) }));
-    const removed = parsed.filter((p) => p.remove || p.amount <= 0).length;
-    notify(removed ? `余りを整理しました（${removed}件を在庫から外しました）` : "余りを整理しました");
+    update((d) => ({ ...d, ...applyTidy(d, parsed, today) }));
+    const removed = parsed.filter((p) => p.status !== "keep" || p.amount <= 0).length;
+    notify(removed ? `余りを整理しました（${removed}件を冷蔵庫から外しました）` : "余りを整理しました");
     onClose();
   }
 
   const set = (i: number, patch: Partial<(typeof edits)[number]>) => setEdits(edits.map((e, j) => (j === i ? { ...e, ...patch } : e)));
+  const STATUS = [
+    { v: "keep", label: "まだある" },
+    { v: "used", label: "♻️ 使い切った" },
+    { v: "wasted", label: "🗑 捨てた" },
+  ] as const;
 
   return (
-    <Sheet title="余りを整理" onClose={onClose}>
-      <p className="small">
-        使った分を在庫から引きました。残りを確かめて、必要なら直してください。冷凍した物はメモを付けると、期限の目安が延びます。
-      </p>
+    <Sheet title="残りはどうなった？" onClose={onClose}>
+      <p className="small">使った分を冷蔵庫から引きました。残りを確かめてください。冷凍した物は「冷凍した」を押すと、期限の目安が延びます。</p>
       {edits.map((e, i) => (
-        <div className="card" key={e.itemId} style={e.remove ? { opacity: 0.6 } : undefined}>
+        <div className="card" key={e.itemId}>
           <div className="card-row">
-            <strong>{e.name}</strong>
-            <label className="check" style={{ fontSize: "0.9rem" }}>
-              <input type="checkbox" checked={e.remove} onChange={(ev) => set(i, { remove: ev.target.checked })} />
-              使い切った・捨てた
-            </label>
+            <strong>
+              {foodEmoji(e.name)} {e.name}
+            </strong>
           </div>
-          {!e.remove && (
+          <div className="segmented" role="group" aria-label={`${e.name}の残り`}>
+            {STATUS.map((s) => (
+              <button key={s.v} type="button" className={e.status === s.v ? "on" : ""} aria-pressed={e.status === s.v} onClick={() => set(i, { status: s.v })}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+          {e.status === "keep" && (
             <>
-              <div className="grid2">
+              <div className="grid2" style={{ marginTop: 8 }}>
                 <div>
                   <label htmlFor={`left-${i}`}>残りの量（{e.unit}）</label>
                   <input id={`left-${i}`} inputMode="decimal" value={e.amount} onChange={(ev) => set(i, { amount: ev.target.value })} />
@@ -156,7 +166,8 @@ function TidyStep({ itemIds, onClose }: { itemIds: string[]; onClose: () => void
               </div>
               <div className="chips" style={{ marginTop: 6 }}>
                 {["冷凍した", "切った残り", "開封した"].map((m) => (
-                  <button key={m} type="button" className="chip small-btn" onClick={() => set(i, { memo: m })}>
+                  <button key={m} type="button" className={`chip small-btn ${e.memo === m ? "on" : ""}`} onClick={() => set(i, { memo: m })}>
+                    {m === "冷凍した" ? "🧊 " : ""}
                     {m}
                   </button>
                 ))}
@@ -171,7 +182,7 @@ function TidyStep({ itemIds, onClose }: { itemIds: string[]; onClose: () => void
         </p>
       )}
       <div className="btn-row">
-        <button onClick={save}>整理を保存</button>
+        <button onClick={save}>保存する</button>
         <button className="secondary" onClick={onClose}>
           このままにする
         </button>

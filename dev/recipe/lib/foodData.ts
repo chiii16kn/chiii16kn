@@ -36,6 +36,12 @@ export const FOOD_TABLE: FoodInfo[] = [
   { name: "もやし", category: "野菜", days: 1, amount: 200, unit: "g", quick: true },
   { name: "ほうれん草", category: "野菜", days: 2, amount: 1, unit: "束" },
   { name: "小松菜", category: "野菜", days: 2, amount: 1, unit: "束" },
+  { name: "チンゲン菜", category: "野菜", days: 3, amount: 1, unit: "株" },
+  { name: "水菜", category: "野菜", days: 2, amount: 1, unit: "袋" },
+  { name: "にら", category: "野菜", days: 2, amount: 1, unit: "束" },
+  { name: "オクラ", category: "野菜", days: 3, amount: 1, unit: "袋" },
+  { name: "さつまいも", category: "野菜", days: 14, amount: 1, unit: "本" },
+  { name: "れんこん", category: "野菜", days: 5, amount: 1, unit: "節" },
   { name: "ねぎ", category: "野菜", days: 5, amount: 1, unit: "本", quick: true },
   { name: "トマト", category: "野菜", days: 4, amount: 2, unit: "個" },
   { name: "きゅうり", category: "野菜", days: 3, amount: 2, unit: "本" },
@@ -51,6 +57,8 @@ export const FOOD_TABLE: FoodInfo[] = [
   { name: "しめじ", category: "きのこ", days: 3, amount: 1, unit: "袋" },
   { name: "えのき", category: "きのこ", days: 3, amount: 1, unit: "袋" },
   { name: "しいたけ", category: "きのこ", days: 3, amount: 1, unit: "パック" },
+  { name: "まいたけ", category: "きのこ", days: 3, amount: 1, unit: "パック" },
+  { name: "エリンギ", category: "きのこ", days: 4, amount: 1, unit: "パック" },
   // 肉（生の肉は傷みやすいので短め）
   { name: "豚こま肉", category: "肉", days: 2, amount: 200, unit: "g", quick: true },
   { name: "豚バラ肉", category: "肉", days: 2, amount: 200, unit: "g" },
@@ -64,6 +72,9 @@ export const FOOD_TABLE: FoodInfo[] = [
   // 魚
   { name: "鮭", category: "魚", days: 1, amount: 2, unit: "切れ" },
   { name: "刺身", category: "魚", days: 0, amount: 1, unit: "パック" },
+  { name: "たら", category: "魚", days: 1, amount: 2, unit: "切れ" },
+  { name: "えび", category: "魚", days: 1, amount: 100, unit: "g" },
+  { name: "さば缶", category: "魚", days: 365, amount: 1, unit: "缶" },
   { name: "ツナ缶", category: "魚", days: 365, amount: 1, unit: "缶" },
   // 卵・乳
   { name: "卵", category: "卵・乳", days: 14, amount: 10, unit: "個", quick: true },
@@ -75,11 +86,13 @@ export const FOOD_TABLE: FoodInfo[] = [
   { name: "納豆", category: "大豆・加工品", days: 7, amount: 3, unit: "パック", quick: true },
   { name: "油揚げ", category: "大豆・加工品", days: 3, amount: 2, unit: "枚" },
   { name: "ちくわ", category: "大豆・加工品", days: 4, amount: 4, unit: "本" },
+  { name: "厚揚げ", category: "大豆・加工品", days: 3, amount: 1, unit: "枚" },
   // 主食
   { name: "ごはん", category: "主食", days: 1, amount: 1, unit: "膳" },
   { name: "食パン", category: "主食", days: 3, amount: 6, unit: "枚" },
   { name: "うどん", category: "主食", days: 3, amount: 3, unit: "玉" },
   { name: "焼きそば麺", category: "主食", days: 3, amount: 3, unit: "玉" },
+  { name: "パスタ", category: "主食", days: 365, amount: 500, unit: "g" },
   // 果物
   { name: "バナナ", category: "果物", days: 4, amount: 1, unit: "房" },
   { name: "りんご", category: "果物", days: 14, amount: 2, unit: "個" },
@@ -114,4 +127,4 @@ export function findFood(name: string): FoodInfo | null {
 }
 
 /** 量の単位の選択肢 */
-export const UNITS = ["個", "本", "g", "ml", "パック", "袋", "玉", "束", "枚", "切れ", "丁", "株", "缶", "膳", "房"];
+export const UNITS = ["個", "本", "g", "ml", "パック", "袋", "玉", "束", "枚", "切れ", "丁", "株", "缶", "膳", "房", "節"];

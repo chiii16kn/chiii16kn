@@ -950,3 +950,412 @@ a.choice {
   flex: 1 0 auto;
   padding: 8px 12px;
 }
+
+/* ============================================================
+   ここから下は「レシピ」「記録」「作り方モード」などの新しい画面の見た目です
+   ============================================================ */
+
+/* メニューが5つになったので、文字を少し小さくして1行に収めます */
+.bottom-nav a {
+  font-size: 0.74rem;
+  min-width: 0;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+/* 3つ並びの切りかえボタンは、文字を少し小さく */
+.segmented button {
+  font-size: 0.92rem;
+  padding: 6px 4px;
+}
+
+/* 横にスクロールできる札の列（絞り込み） */
+.scroll-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 10px;
+  margin: 0 -2px 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.scroll-chips::-webkit-scrollbar {
+  display: none;
+}
+.scroll-chips .chip {
+  flex: none;
+}
+
+/* 検索の入力欄 */
+input.search {
+  width: 100%;
+  min-height: 54px;
+  border-radius: 999px;
+  padding: 10px 20px;
+  margin: 4px 0 10px;
+  background: #fff;
+}
+
+/* 早めに使う食材の札（レシピ画面の上） */
+.urgent-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  background: var(--peach);
+  color: var(--peach-text);
+  border-radius: 18px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+/* レシピの一覧の1行 */
+.recipe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.recipe-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 84px;
+  padding: 12px 14px;
+  background: #fff;
+  color: var(--text);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  text-align: left;
+  font-weight: 400;
+  justify-content: flex-start;
+}
+.recipe-emoji {
+  font-size: 2.1rem;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--mint);
+  border-radius: 16px;
+}
+.recipe-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.recipe-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+.recipe-meta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.ok-text {
+  color: var(--mint-text);
+  font-weight: 700;
+}
+.fire {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--peach-text);
+}
+.recipe-go {
+  font-size: 1.6rem;
+  color: var(--muted);
+}
+
+.time-pill.lav {
+  background: var(--lavender);
+  color: #4b3a7a;
+}
+.time-pill.mint {
+  background: var(--mint);
+  color: var(--mint-text);
+}
+
+/* ピーチ色の目立つボタン（作った！など） */
+button.peach-btn {
+  background: #ffb59e;
+  color: #5a2414;
+  box-shadow: 0 4px 0 #f0957a;
+}
+
+/* ☆保存ボタン（献立のカードの右上） */
+button.star {
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--lemon);
+  color: var(--lemon-text);
+  font-size: 1.2rem;
+  box-shadow: none;
+}
+
+/* 注意の札（早めに使いたい食材が献立に無いとき） */
+.notice.warn {
+  background: var(--lemon);
+  color: var(--lemon-text);
+}
+.notice.warn .chip {
+  background: #fff;
+}
+
+/* はじめての人への案内 */
+.welcome {
+  background: linear-gradient(160deg, #dff5e9 0%, #fff2bd 100%);
+  border-radius: 26px;
+  padding: 22px 18px;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+.welcome .big-emoji {
+  font-size: 2.4rem;
+  letter-spacing: 0.1em;
+}
+.welcome-steps {
+  text-align: left;
+  list-style: none;
+  counter-reset: w;
+  padding: 0;
+  margin: 14px 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.welcome-steps li {
+  counter-increment: w;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 16px;
+  padding: 10px 12px 10px 50px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.welcome-steps li::before {
+  content: counter(w);
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+.welcome-steps span {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+/* 作り方モード（全画面） */
+.cookmode {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 18px calc(16px + var(--safe-bottom));
+  overflow-y: auto;
+}
+.cookmode-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cookmode-title {
+  flex: 1;
+  text-align: center;
+  font-size: 1rem;
+}
+.cookmode-ing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 10px;
+  margin: 6px 0;
+}
+.cookmode-progress {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+.cookmode-progress span {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.cookmode-progress span.on {
+  background: var(--accent);
+}
+.cookmode-count {
+  color: var(--muted);
+  font-weight: 700;
+  margin: 6px 0 0;
+}
+.cookmode-step {
+  font-size: 1.55rem;
+  line-height: 1.7;
+  font-weight: 600;
+  margin: 12px 0 18px;
+  flex: 1;
+}
+.cookmode-nav {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 10px;
+}
+.cookmode-nav button {
+  min-height: 72px;
+  font-size: 1.2rem;
+}
+.timer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--sky);
+  color: var(--sky-text);
+  border-radius: 18px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+.timer.done {
+  background: var(--pink);
+  color: var(--pink-text);
+}
+.timer-time {
+  font-size: 1.8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 記録画面 */
+.rate-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ring {
+  --p: 0;
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  background: conic-gradient(#5fbf92 calc(var(--p) * 1%), rgba(255, 255, 255, 0.7) 0);
+  display: grid;
+  place-items: center;
+}
+.ring span {
+  width: 74px;
+  height: 74px;
+  border-radius: 999px;
+  background: #fff;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 1.3rem;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.stat {
+  background: #fff;
+  border-radius: 20px;
+  padding: 14px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.stat-num {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.stat-label {
+  font-size: 0.9rem;
+  color: var(--muted);
+  font-weight: 700;
+}
+.badges {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+.badge {
+  background: #f4ede6;
+  border-radius: 18px;
+  padding: 12px 6px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--muted);
+}
+.badge.got {
+  background: var(--lemon);
+  color: var(--lemon-text);
+}
+.badge-emoji {
+  font-size: 1.9rem;
+}
+.badge-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.badge-hint {
+  font-size: 0.7rem;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+.history-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.history-row:last-child {
+  border-bottom: none;
+}
+
+/* 買い物リストの売り場の見出しと「冷蔵庫にまだある」 */
+h3.aisle {
+  font-size: 0.95rem;
+  color: var(--muted);
+  margin: 14px 0 6px;
+}
+.shop-have {
+  font-size: 0.8rem;
+  color: var(--sky-text);
+  font-weight: 700;
+}
+
+/* 見出しの横のボタンは、折り返さず1行に */
+.page-header > .btn,
+.page-header > button {
+  white-space: nowrap;
+  flex: none;
+}

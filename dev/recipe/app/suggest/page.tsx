@@ -16,6 +16,7 @@ import { CookFlow } from "@/components/CookFlow";
 import { ClaudeBridge } from "@/components/ClaudeBridge";
 import { Disclaimer } from "@/components/Disclaimer";
 import { buildTrialPlan } from "@/lib/trialPlan";
+import { SAMPLE_RECIPES } from "@/lib/sampleRecipes";
 import { buildRecipePrompt } from "@/lib/prompts";
 import { parsePlanResponse } from "@/lib/planParse";
 import { mergeShopping, nextRecipe, removeAvoided, type Missing } from "@/lib/planUtils";
@@ -160,7 +161,7 @@ export default function SuggestPage() {
             </span>
             <span>
               <strong>お試しで作る</strong>
-              <span className="sub">アプリの見本レシピ（18品）から、すぐに作ります</span>
+              <span className="sub">見本レシピ{SAMPLE_RECIPES.length}品{data.saved.length ? `＋レシピ帳${data.saved.length}品` : ""}から、期限が近い食材を先に使う献立をすぐ作ります</span>
             </span>
           </button>
 

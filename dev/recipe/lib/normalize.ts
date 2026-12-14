@@ -38,6 +38,25 @@ export const ALIAS_GROUPS: string[][] = [
   ["ベーコン", "べーこん"],
   ["ウインナー", "ソーセージ", "ウィンナー"],
   ["ごはん", "ご飯", "白米", "米飯"],
+  ["チンゲン菜", "ちんげん菜", "青梗菜", "チンゲンサイ"],
+  ["水菜", "みず菜", "ミズナ"],
+  ["にら", "ニラ", "韮"],
+  ["オクラ", "おくら"],
+  ["さつまいも", "サツマイモ", "薩摩芋", "さつま芋"],
+  ["れんこん", "レンコン", "蓮根"],
+  ["まいたけ", "マイタケ", "舞茸"],
+  ["エリンギ", "えりんぎ"],
+  ["鮭", "しゃけ", "塩鮭", "生鮭", "サーモン", "鮭切り身"],
+  ["たら", "タラ", "鱈", "生たら"],
+  ["えび", "エビ", "海老", "むきえび"],
+  ["さば缶", "サバ缶", "鯖缶", "さば水煮缶"],
+  ["ツナ缶", "ツナ", "シーチキン"],
+  ["厚揚げ", "生揚げ", "あつあげ"],
+  ["油揚げ", "あぶらあげ", "油あげ"],
+  ["パスタ", "スパゲッティ", "スパゲティ", "スパゲッティー"],
+  ["うどん", "冷凍うどん", "ゆでうどん"],
+  ["食パン", "しょくぱん", "山型パン"],
+  ["チーズ", "ピザ用チーズ", "とろけるチーズ", "スライスチーズ"],
 ];
 
 /** カタカナ→ひらがな、全角英数→半角、空白除去、小文字化 */
@@ -84,11 +103,30 @@ export function canonicalName(name: string): string {
  * 「ねぎ」と「玉ねぎ」は表で別グループなので、別の食材になります。
  */
 export function sameIngredient(a: string, b: string): boolean {
+  if (sameOne(a, b)) return true;
+  // 「しょうゆ・みりん・ごま油」のように区切りで並んだ名前は、1つずつ比べます。
+  // まとめてつなげると「みりん・ごま」の中に「りんご」が見つかる、といった誤りが起きるためです。
+  const ta = splitNames(a);
+  const tb = splitNames(b);
+  if (ta.length === 1 && tb.length === 1) return false;
+  return ta.some((x) => tb.some((y) => sameOne(x, y)));
+}
+
+/** 「・」「、」「/」や空白で区切られた名前を分けます */
+function splitNames(name: string): string[] {
+  const parts = name.normalize("NFKC").split(/[・、,/\s]+/).filter(Boolean);
+  return parts.length ? parts : [name];
+}
+
+/** 区切りのない名前どうしの比較 */
+function sameOne(a: string, b: string): boolean {
   const x = resolve(a);
   const y = resolve(b);
   if (!x.key || !y.key) return false;
   if (x.key === y.key) return true;
   if (x.known && y.known) return false;
+  // 区切りのある名前を「含む」で比べると誤りが出るので、ここでは区切りのない名前だけにします
+  if (splitNames(a).length > 1 || splitNames(b).length > 1) return false;
   const [short, long] = x.key.length <= y.key.length ? [x.key, y.key] : [y.key, x.key];
   return short.length >= 2 && long.includes(short);
 }
