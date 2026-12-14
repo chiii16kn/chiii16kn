@@ -122,7 +122,8 @@ export function cleanRecipe(v: unknown): Recipe | null {
 function cleanEvent(v: unknown): FoodEvent | null {
   if (!isObj(v) || !isDateString(v.date) || !str(v.name).trim()) return null;
   if (v.kind !== "used" && v.kind !== "wasted") return null;
-  return { id: str(v.id) || newId(), date: v.date, name: str(v.name), kind: v.kind };
+  const value = typeof v.value === "number" && Number.isFinite(v.value) && v.value >= 0 ? Math.round(v.value) : undefined;
+  return { id: str(v.id) || newId(), date: v.date, name: str(v.name), kind: v.kind, ...(value !== undefined ? { value } : {}) };
 }
 
 /** 中身がおかしい値から、使える形のデータを作り直します */

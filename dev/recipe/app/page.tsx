@@ -8,6 +8,7 @@
 // タイルをタップすると、「使った」「編集」ができる小窓が開きます。
 // ============================================================
 
+import { estimateValue } from "@/lib/money";
 import { InstallTip } from "@/components/KeepSafe";
 import { fmtAmount } from "@/lib/amount";
 import Link from "next/link";
@@ -63,7 +64,9 @@ export default function FridgePage() {
     let before: AppData | null = null;
     update((d) => {
       before = d;
-      return { ...d, items: removeItem(d.items, item.id), foodLog: kind ? logFood(d.foodLog, item.name, kind, today) : d.foodLog };
+      return { ...d, items: removeItem(d.items, item.id), foodLog: kind
+          ? logFood(d.foodLog, item.name, kind, today, kind === "wasted" ? estimateValue(item.name, item.amount, item.unit) : estimateValue(item.name))
+          : d.foodLog };
     });
     notify(message, () => {
       if (before) {

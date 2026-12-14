@@ -5,6 +5,7 @@
 //   3. 余りを整理する（残量の修正、メモ、使い切った物を外す）
 // ============================================================
 
+import { estimateValue } from "./money";
 import { convertAmount, applyUsages, isLeftoverDish, removeItem, roundAmount, type Usage } from "./inventory";
 import { sameIngredient } from "./normalize";
 import { prioritize } from "./priority";
@@ -86,7 +87,7 @@ export function applyCook(
   const after = applyUsages(data.items, usages);
   const emptied = after.filter((x) => ids.includes(x.id) && x.amount <= 0);
   let foodLog = data.foodLog ?? [];
-  for (const x of emptied) foodLog = logFood(foodLog, x.name, "used", today);
+  for (const x of emptied) foodLog = logFood(foodLog, x.name, "used", today, estimateValue(x.name));
   return {
     data: {
       ...data,
@@ -124,7 +125,10 @@ export function applyTidy(data: Pick<AppData, "items" | "foodLog">, edits: TidyE
     if (!item) continue;
     if (e.status !== "keep" || e.amount <= 0) {
       out = removeItem(out, e.itemId);
-      log = logFood(log, item.name, e.status === "wasted" ? "wasted" : "used", today);
+      log =
+        e.status === "wasted"
+          ? logFood(log, item.name, "wasted", today, estimateValue(item.name, e.amount > 0 ? e.amount : item.amount, item.unit))
+          : logFood(log, item.name, "used", today, estimateValue(item.name));
       continue;
     }
     out = out.map((x) => {

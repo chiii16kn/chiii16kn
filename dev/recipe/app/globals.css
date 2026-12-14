@@ -1479,3 +1479,20 @@ button.tip-close {
   padding: 0;
   font-size: 1.1rem;
 }
+
+/* 記録：使い切った金額の目安 */
+.money-card {
+  background: linear-gradient(135deg, var(--lemon) 0%, var(--peach) 100%);
+  margin-top: 12px;
+}
+.money-main {
+  margin: 0;
+  font-size: 1.02rem;
+}
+.money-main strong {
+  font-size: 1.3rem;
+  white-space: nowrap;
+}
+.money-sub {
+  margin: 4px 0 0;
+}

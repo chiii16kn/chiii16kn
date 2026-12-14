@@ -532,3 +532,54 @@ describe("お試しの献立の作り直し", () => {
     expect(allRecipes(remade).some((r) => r.ingredients.some((i) => i.name === "小松菜"))).toBe(true);
   });
 });
+
+// ------------------------------------------------------------
+// 5回目の見直し：使い切った金額の目安・献立を送る
+// ------------------------------------------------------------
+import { estimateValue, monthMoney } from "@/lib/money";
+import { planText } from "@/lib/share";
+import { applyTidy } from "@/lib/cook";
+
+describe("使い切った金額の目安", () => {
+  it("食材表の全部の食材に値段がある", () => {
+    expect(FOOD_TABLE.filter((f) => !f.price).map((f) => f.name)).toEqual([]);
+  });
+  it("よく買う量の値段。量があれば、その割合（最大3倍）", () => {
+    expect(estimateValue("豚こま肉")).toBe(300);
+    expect(estimateValue("豚こま肉", 100, "g")).toBe(150);
+    expect(estimateValue("キャベツ", 0.5, "玉")).toBe(130); // 125 → 10円単位
+    expect(estimateValue("卵", 100, "個")).toBe(840); // 3倍まで
+    expect(estimateValue("ナゾの食材")).toBe(0);
+    expect(estimateValue("肉じゃが（作り置き）", 2, "食分")).toBe(0);
+  });
+  it("今月の分だけ合計する。古い記録（金額なし）は、よく買う量の値段で数える", () => {
+    let log = logFood([], "豚こま肉", "used", TODAY, 300);
+    log = logFood(log, "キャベツ", "wasted", TODAY, 130);
+    log = logFood(log, "牛乳", "used", "2026-11-30", 230);
+    log = [...log, { id: "old", date: TODAY, name: "卵", kind: "used" as const }];
+    expect(monthMoney(log, TODAY)).toEqual({ saved: 300 + 280, wasted: 130 });
+  });
+  it("「捨てた」には、残っていた量の分の金額が付く", () => {
+    const cab = stock("キャベツ", 0.5, "玉", 3);
+    const r = applyTidy({ items: [cab], foodLog: [] }, [{ itemId: cab.id, amount: 0.5, memo: "", status: "wasted" }], TODAY);
+    expect(r.foodLog[0]).toMatchObject({ name: "キャベツ", kind: "wasted", value: 130 });
+  });
+  it("保存データの金額を守り、おかしい値は捨てる", () => {
+    const d = sanitizeData({ foodLog: [{ date: TODAY, name: "卵", kind: "used", value: 280 }, { date: TODAY, name: "卵", kind: "used", value: "たくさん" }] });
+    expect(d.foodLog[0].value).toBe(280);
+    expect(d.foodLog[1].value).toBeUndefined();
+  });
+});
+
+describe("献立を送る文", () => {
+  it("日ごとの料理名・作った印・買い足す物が入る", () => {
+    const d = withItems([stock("小松菜", 1, "束", 1), stock("卵", 6, "個", 10)]);
+    const plan = buildTrialPlan(d, TODAY, { days: 2, perDay: 1, allowShopping: true });
+    const first = allRecipes(plan)[0];
+    const text = planText({ ...plan, doneRecipeIds: [first.id] });
+    expect(text).toMatch(/^🍚 献立/);
+    expect(text).toContain(`1日目（12/15`);
+    expect(text).toContain(`${first.name}✓`);
+    if (plan.shopping.length) expect(text).toContain("🛒 買い足す物");
+  });
+});

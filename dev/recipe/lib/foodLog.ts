@@ -12,8 +12,9 @@ import { newId } from "./ids";
 import type { AppData, DateString, FoodEvent } from "./types";
 
 /** 記録を1件足します（残すのは最新の500件まで） */
-export function logFood(log: FoodEvent[], name: string, kind: FoodEvent["kind"], date: DateString): FoodEvent[] {
-  return [...log, { id: newId(), date, name, kind }].slice(-500);
+export function logFood(log: FoodEvent[], name: string, kind: FoodEvent["kind"], date: DateString, value?: number): FoodEvent[] {
+  const e: FoodEvent = { id: newId(), date, name, kind, ...(value !== undefined && value > 0 ? { value } : {}) };
+  return [...log, e].slice(-500);
 }
 
 export interface MonthStats {

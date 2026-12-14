@@ -8,6 +8,7 @@
 //   ・作り終えたレシピは小さくたたむ
 // ============================================================
 
+import { planText, shareText } from "@/lib/share";
 import { servingsLabel } from "@/lib/servings";
 import Link from "next/link";
 import { useState } from "react";
@@ -27,8 +28,15 @@ interface Props {
 }
 
 export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
-  const { today } = useStore();
+  const { today, notify } = useStore();
   const [cookMode, setCookMode] = useState<Recipe | null>(null);
+
+  /** 献立を家族や同居人に送ります（共有画面がなければコピー） */
+  async function sendPlan() {
+    const r = await shareText(planText(plan));
+    if (r === "copied") notify("📋 献立をコピーしました。LINEなどに貼り付けて送れます");
+    if (r === "error") notify("送れませんでした。もう一度お試しください");
+  }
   const next = nextRecipe(plan);
   // 早めに使いたいのに、献立（まだ作っていないレシピ）に入っていない食材
   const missed = unusedUrgent(plan, items, today);
@@ -161,6 +169,9 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
           </button>
         </div>
       )}
+      <button className="ghost full" style={{ marginTop: 6 }} onClick={() => void sendPlan()}>
+        📤 献立をLINEなどで送る
+      </button>
       {cookMode && (
         <CookMode
           recipe={cookMode}

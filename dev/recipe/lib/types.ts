@@ -102,6 +102,8 @@ export interface FoodEvent {
   name: string;
   /** used=使い切った / wasted=捨てた */
   kind: "used" | "wasted";
+  /** 金額の目安（円）。古い記録にはありません */
+  value?: number;
 }
 
 /** 1日分の献立 */

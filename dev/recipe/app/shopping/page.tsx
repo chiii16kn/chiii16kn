@@ -10,6 +10,7 @@
 // ・LINE などに送れる（共有）ボタンと、よく買う物をすぐ足せるボタンがあります
 // ============================================================
 
+import { shareText } from "@/lib/share";
 import Link from "next/link";
 import { useState } from "react";
 import { useStore } from "@/components/StoreProvider";
@@ -83,19 +84,9 @@ export default function ShoppingPage() {
 
   /** LINE などに送ります。共有の機能が無い端末では、コピーします */
   async function share() {
-    const text = listText(data.shopping);
-    try {
-      if (navigator.share) {
-        await navigator.share({ text });
-        return;
-      }
-      await navigator.clipboard.writeText(text);
-      notify("📋 リストをコピーしました。LINEなどに貼り付けて送れます");
-    } catch (e) {
-      // 共有の画面を閉じただけのときは何もしません
-      if (e instanceof Error && e.name === "AbortError") return;
-      notify("送れませんでした。もう一度お試しください");
-    }
+    const r = await shareText(listText(data.shopping));
+    if (r === "copied") notify("📋 リストをコピーしました。LINEなどに貼り付けて送れます");
+    if (r === "error") notify("送れませんでした。もう一度お試しください");
   }
 
   // よく買う物のうち、リストにも冷蔵庫にも無い物（すぐ足せるボタン用）
