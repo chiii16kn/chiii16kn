@@ -483,3 +483,390 @@ hr {
   border-top: 1px solid var(--line);
   margin: 16px 0;
 }
+
+/* ============================================================
+   見やすさの改善（2回目）で足した部品
+   ============================================================ */
+
+/* 文字の色を少し濃くして読みやすく */
+.muted {
+  color: #56635b;
+}
+
+/* ---------- 画面の見出し ---------- */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.page-header h1 {
+  margin: 0;
+}
+.page-sub {
+  margin: 0;
+  color: #56635b;
+  font-size: 0.88rem;
+}
+
+/* ---------- 注意書き（1〜2行。押すと詳しく） ---------- */
+.caution {
+  background: var(--warn-bg);
+  border: 1px solid #f0dc9a;
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  margin: 10px 0;
+  font-size: 0.84rem;
+}
+.caution summary {
+  list-style: none;
+  display: flex;
+  gap: 6px;
+  color: var(--text);
+  font-size: 0.84rem;
+  min-height: 0;
+}
+.caution summary::-webkit-details-marker {
+  display: none;
+}
+.caution-more {
+  color: var(--accent);
+  font-weight: 600;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+.caution[open] .caution-more {
+  display: none;
+}
+.caution p {
+  margin: 6px 0 0 22px;
+}
+
+/* ---------- 次にすること ---------- */
+.next-action {
+  background: var(--card);
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  padding: 14px;
+  margin: 10px 0;
+  box-shadow: 0 2px 8px rgba(47, 143, 91, 0.12);
+}
+.next-label {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.05em;
+}
+.next-title {
+  margin: 2px 0 4px;
+  font-size: 1.2rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.next-text {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  color: #3f4b44;
+}
+.next-action .btn-row {
+  margin-top: 12px;
+}
+
+/* ---------- 急ぎ具合ごとの件数 ---------- */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+.summary-tile {
+  border-radius: 12px;
+  padding: 8px 2px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  color: #fff;
+}
+.summary-tile.over {
+  background: var(--over);
+}
+.summary-tile.today {
+  background: var(--today);
+}
+.summary-tile.soon {
+  background: var(--soon);
+}
+.summary-tile.ok {
+  background: var(--ok);
+}
+.summary-tile.zero {
+  background: #e6e9e3;
+  color: #8a948e;
+}
+.summary-num {
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.summary-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+/* 1行のお知らせ（押せる） */
+.inline-notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: var(--accent-weak);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.86rem;
+}
+.inline-notice .go {
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---------- 食材のグループと1行リスト ---------- */
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  margin: 18px 0 2px;
+  padding-left: 10px;
+  border-left: 5px solid var(--ok);
+}
+.group-head.over {
+  border-color: var(--over);
+  color: var(--over);
+}
+.group-head.today {
+  border-color: var(--today);
+  color: var(--today);
+}
+.group-head.soon {
+  border-color: var(--soon);
+  color: #8a6f05;
+}
+.group-count {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.group-note {
+  margin: 0 0 4px 15px;
+  font-size: 0.8rem;
+  color: #56635b;
+}
+.item-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.item-list li + li {
+  border-top: 1px solid var(--line);
+}
+.item-row {
+  width: 100%;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+  justify-content: flex-start;
+}
+.item-row:active {
+  background: var(--accent-weak);
+}
+.item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.item-main .item-name {
+  font-size: 1.02rem;
+}
+.item-sub {
+  font-size: 0.82rem;
+  color: #3f4b44;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chev {
+  color: #a3ada6;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+/* 残り日数の札 */
+.days {
+  flex-shrink: 0;
+  min-width: 64px;
+  text-align: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #fff;
+  background: var(--ok);
+}
+.days.over {
+  background: var(--over);
+}
+.days.today {
+  background: var(--today);
+}
+.days.soon {
+  background: var(--soon);
+}
+
+/* 食材の小窓の上部 */
+.sheet-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 0;
+}
+.sheet-amount {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.inline-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* ---------- 献立 ---------- */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #dfe3dc;
+}
+.dot.done {
+  background: var(--accent);
+}
+.dot.now {
+  background: #fff;
+  border: 3px solid var(--accent);
+}
+.time-pill {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #3f4b44;
+  background: #eef0ec;
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.day-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 22px 0 6px;
+}
+.day-pill {
+  background: var(--text);
+  color: #fff;
+  border-radius: 999px;
+  padding: 2px 12px;
+  font-size: 0.9rem;
+}
+.recipe.is-next {
+  border: 2px solid var(--accent);
+}
+.recipe .why {
+  font-size: 0.86rem;
+  color: #3f4b44;
+  margin: 2px 0 8px;
+}
+.done-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--ok);
+  font-weight: 700;
+  padding: 10px 14px;
+  background: #f0f6f2;
+}
+.steps {
+  padding-left: 1.4em;
+  margin: 6px 0;
+}
+.steps li {
+  margin: 6px 0;
+}
+.steps li::marker {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* 材料の札 */
+.ing {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  border: 1px solid transparent;
+}
+.ing.have {
+  background: #e3f2e9;
+  color: #1f6b42;
+  border-color: #b9dcc7;
+}
+.ing.need {
+  background: #fff1e6;
+  color: #a64300;
+  border-color: #f6c9a4;
+  font-weight: 600;
+}
+.ing.seasoning {
+  background: #f1f2ef;
+  color: #66736b;
+}
+.ing.mini {
+  font-size: 0.72rem;
+  padding: 0 6px;
+  margin-left: 4px;
+}
+.legend {
+  font-size: 0.75rem;
+  color: #56635b;
+  margin: 6px 0 0;
+}
+.recipe .chips {
+  gap: 6px;
+}

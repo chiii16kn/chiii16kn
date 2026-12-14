@@ -13,10 +13,11 @@ import { PlanView } from "@/components/PlanView";
 import { CookFlow } from "@/components/CookFlow";
 import { ClaudeBridge } from "@/components/ClaudeBridge";
 import { Disclaimer } from "@/components/Disclaimer";
+import { PageHeader } from "@/components/PageHeader";
 import { buildTrialPlan } from "@/lib/trialPlan";
 import { buildRecipePrompt } from "@/lib/prompts";
 import { parsePlanResponse } from "@/lib/planParse";
-import { allRecipes, mergeShopping, nextRecipe, removeAvoided, type Missing } from "@/lib/planUtils";
+import { mergeShopping, nextRecipe, removeAvoided, type Missing } from "@/lib/planUtils";
 import { newId } from "@/lib/ids";
 import type { Plan, Recipe } from "@/lib/types";
 
@@ -71,8 +72,19 @@ export default function SuggestPage() {
 
   return (
     <>
-      <h1>🍳 レシピ提案</h1>
-      <Disclaimer compact />
+      <PageHeader
+        icon="🍳"
+        title="レシピ提案"
+        sub={plan && !showBuilder ? (plan.source === "trial" ? "お試しモードの献立" : "Claudeが考えた献立") : "期限が近い食材から使い切る献立を作ります"}
+        right={
+          plan && !showBuilder ? (
+            <button className="secondary small-btn" onClick={() => setShowBuilder(true)}>
+              新しく提案
+            </button>
+          ) : undefined
+        }
+      />
+      <Disclaimer />
 
       {warnings.length > 0 && (
         <div className="notice">
@@ -86,14 +98,6 @@ export default function SuggestPage() {
 
       {plan && !showBuilder && (
         <>
-          <div className="card-row">
-            <span className="muted small">
-              {plan.source === "trial" ? "お試しモード" : "Claudeの提案"}・{plan.createdOn}作成・全{allRecipes(plan).length}品
-            </span>
-            <button className="secondary small-btn" onClick={() => setShowBuilder(true)}>
-              新しく提案
-            </button>
-          </div>
           <PlanView plan={plan} items={data.items} onCook={setCooking} onAddShopping={addShopping} />
         </>
       )}
@@ -102,7 +106,7 @@ export default function SuggestPage() {
         <>
           {plan && (
             <div className="card-row">
-              <h2>新しい提案を作る</h2>
+              <h2>新しい献立を作る</h2>
               <button className="ghost small-btn" onClick={() => setShowBuilder(false)}>
                 今の献立に戻る
               </button>

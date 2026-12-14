@@ -1,20 +1,22 @@
 // 期限についての注意書きです。
 // 期限はあくまで目安で、アプリもAIも実物を見ていないことを、いつも画面に出しておきます。
+// 大事な一文は常に見えるようにし、くわしい説明は「詳しく」を押すと開くようにしています
+// （長い文が毎回画面の上を占めると、一覧が見づらくなるため）。
 
-export function Disclaimer({ compact = false }: { compact?: boolean }) {
-  if (compact) {
-    return (
-      <p className="muted small">
-        ※期限は目安です。アプリもAIも実物を見ていません。食べられるかは、見た目・におい・パッケージの表示を確かめてご自身で判断してください。
-      </p>
-    );
-  }
+export function Disclaimer() {
   return (
-    <div className="notice" role="note">
-      <strong>期限は「目安」です。</strong>
-      アプリもAI（Claude）も実物を見ていないため、安全かどうかは判断できません。
-      食べられるかの最終判断は、見た目・におい・パッケージの表示を確かめて<strong>ご自身で</strong>してください。
-      パッケージに期限が書いてあれば、そちらを優先して入力してください。
-    </div>
+    <details className="caution">
+      <summary>
+        <span aria-hidden>⚠️</span>
+        <span>
+          期限は<strong>目安</strong>です。アプリもAIも実物を見ていません。食べるかの<strong>最終判断はご自身で</strong>。
+          <span className="caution-more">詳しく</span>
+        </span>
+      </summary>
+      <p>
+        安全かどうかは、アプリにもAI（Claude）にも判断できません。食べる前に、見た目・におい・パッケージの表示を確かめてください。
+        パッケージに期限が書いてあれば、食材の「編集」でその日付を入れると、そちらが優先されます。
+      </p>
+    </details>
   );
 }

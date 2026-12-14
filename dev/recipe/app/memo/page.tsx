@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useStore } from "@/components/StoreProvider";
 import { ClaudeBridge } from "@/components/ClaudeBridge";
 import { Disclaimer } from "@/components/Disclaimer";
+import { PageHeader } from "@/components/PageHeader";
 import { computeExpiry } from "@/lib/shelfLife";
 import { buildMemoPrompt } from "@/lib/prompts";
 import { parseMemoResponse } from "@/lib/memoParse";
@@ -21,8 +22,8 @@ export default function MemoAdvicePage() {
 
   return (
     <>
-      <h1>📝 メモの反映を相談</h1>
-      <Disclaimer compact />
+      <PageHeader icon="📝" title="メモの反映を相談" sub="自動で判断できないメモを、Claudeに相談して期限に反映します" />
+      <Disclaimer />
       {targets.length === 0 ? (
         <div className="card">
           <p>相談が必要なメモはありません。</p>
