@@ -5,6 +5,7 @@
 //   3. 余りを整理する（残量の修正、メモ、使い切った物を外す）
 // ============================================================
 
+import { markCooked } from "./planSchedule";
 import { estimateValue } from "./money";
 import { convertAmount, applyUsages, isLeftoverDish, removeItem, roundAmount, type Usage } from "./inventory";
 import { sameIngredient } from "./normalize";
@@ -81,9 +82,8 @@ export function applyCook(
     .map((d) => ({ itemId: d.itemId, amount: roundAmount(d.amount) }));
   const ids = [...new Set(usages.map((u) => u.itemId))];
   const usedNames = data.items.filter((x) => ids.includes(x.id)).map((x) => x.name);
-  const plan = data.plan
-    ? { ...data.plan, doneRecipeIds: [...new Set([...data.plan.doneRecipeIds, recipe.id])] }
-    : null;
+  // 献立に同じ料理があれば「作った」の印を付けます（レシピ画面から作ったときも）
+  const plan = data.plan ? markCooked(data.plan, recipe) : null;
   const after = applyUsages(data.items, usages);
   const emptied = after.filter((x) => ids.includes(x.id) && x.amount <= 0);
   let foodLog = data.foodLog ?? [];

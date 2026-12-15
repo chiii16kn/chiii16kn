@@ -9,6 +9,7 @@ import { convertAmount, findStock, isLeftoverDish, roundAmount } from "./invento
 import { findFood } from "./foodData";
 import { includesIngredient, sameIngredient } from "./normalize";
 import { prioritize } from "./priority";
+import { recipeDate, recipeDeadline } from "./planSchedule";
 import type { Ingredient, Plan, Recipe, RecipeIngredient, Settings, ShoppingItem } from "./types";
 
 /**
@@ -107,9 +108,29 @@ export function allRecipes(plan: Plan): Recipe[] {
   return plan.days.flatMap((d) => d.recipes);
 }
 
-/** まだ作っていないレシピのうち、最初の1品（「次に作るレシピ」） */
-export function nextRecipe(plan: Plan): Recipe | null {
-  return allRecipes(plan).find((r) => !plan.doneRecipeIds.includes(r.id)) ?? null;
+/**
+ * 「次に作るレシピ」：まだ作っていないレシピのうち、作る予定の日がいちばん早い物。
+ * 在庫（items）と今日（today）を渡すと、同じ日（過ぎた日の物は今日）の中では
+ * 使う食材の期限がいちばん近いレシピを先にします。
+ */
+export function nextRecipe(plan: Plan, items?: Ingredient[], today?: string): Recipe | null {
+  const left = allRecipes(plan).filter((r) => !plan.doneRecipeIds.includes(r.id));
+  if (!left.length) return null;
+  if (!items || !today) return left[0];
+  const key = (r: Recipe) => ({
+    date: recipeDate(plan, r.id, today) ?? today,
+    deadline: recipeDeadline(r, items, today)?.date ?? "9999-12-31",
+  });
+  let best = left[0];
+  let bk = key(best);
+  for (const r of left.slice(1)) {
+    const k = key(r);
+    if (k.date < bk.date || (k.date === bk.date && k.deadline < bk.deadline)) {
+      best = r;
+      bk = k;
+    }
+  }
+  return best;
 }
 
 /**
@@ -133,8 +154,10 @@ function wholeCount(a: { amount: number; unit: string }): { amount: number; unit
 }
 
 /**
- * 早めに使いたい食材（今日〜あと2日）のうち、献立のまだ作っていないレシピに入っていない物。
- * Claude の献立でも、お試しの献立でも、画面で「入っていません」と知らせるために使います。
+ * 早めに使いたい食材（今日〜あと2日）のうち、献立のまだ作っていないレシピで
+ * 「期限までに」使う予定になっていない物。
+ * （献立に入っていても、期限より後の日なら「使う予定なし」と数えます）
+ * Claude の献立でも、お試しの献立でも、画面で知らせるために使います。
  * 目安を過ぎた物は含めません（先に実物を確かめてもらうため）。
  */
 export function unusedUrgent(plan: Plan, items: Ingredient[], today: string): string[] {
@@ -142,7 +165,9 @@ export function unusedUrgent(plan: Plan, items: Ingredient[], today: string): st
   const out: string[] = [];
   for (const p of prioritize(items.filter((x) => x.amount > 0), today)) {
     if (p.daysLeft < 0 || p.daysLeft > 2 || isLeftoverDish(p.item)) continue;
-    const used = left.some((r) => r.ingredients.some((i) => sameIngredient(i.name, p.item.name)));
+    const used = left.some(
+      (r) => r.ingredients.some((i) => sameIngredient(i.name, p.item.name)) && (recipeDate(plan, r.id, today) ?? today) <= p.expiry.date,
+    );
     if (!used && !out.some((n) => sameIngredient(n, p.item.name))) out.push(p.item.name);
   }
   return out;

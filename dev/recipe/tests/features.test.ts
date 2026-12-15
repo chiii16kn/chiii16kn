@@ -15,7 +15,7 @@ import { buildTrialPlan } from "@/lib/trialPlan";
 import { sameIngredient } from "@/lib/normalize";
 import { SAMPLE_RECIPES } from "@/lib/sampleRecipes";
 import { adaptRecipe, altAmount, matchRecipe, recipeUses } from "@/lib/recipeMatch";
-import { allRecipes, amountToBuy, unusedUrgent } from "@/lib/planUtils";
+import { allRecipes, amountToBuy, nextRecipe, unusedUrgent } from "@/lib/planUtils";
 import { badges, bestStreak, cookStreak, logFood, monthStats } from "@/lib/foodLog";
 import { buildExpiryCalendar } from "@/lib/calendar";
 import { baseId, isSaved, parseIngredientLine, parseMyRecipe, toggleSaved } from "@/lib/myRecipes";
@@ -193,6 +193,7 @@ describe("在庫との突き合わせ・買う量", () => {
     const d = withItems([stock("小松菜", 1, "束", 1), stock("鶏もも肉", 300, "g", -2), stock("玉ねぎ", 2, "個", 10)]);
     const text = buildRecipePrompt(d, TODAY, { days: 3, perDay: 1, allowShopping: true, extra: "" });
     expect(text).toMatch(/【必ず使う：期限が近い】小松菜/);
+    expect(text).toMatch(/小松菜（2日目＝12\/16\(水\)までに）/); // 何日目までに使うかも書く
     expect(text).toMatch(/【使わない：目安を過ぎている】鶏もも肉/);
     expect(text).not.toMatch(/必ず使う[^\n]*玉ねぎ/);
   });
@@ -645,4 +646,148 @@ describe("文字の読みやすさ（コントラスト 4.5 以上）", () => {
       expect(bad).toEqual([]);
     });
   }
+});
+
+// ------------------------------------------------------------
+// ご指摘の不具合：「あと1日」の小松菜のレシピを「献立に入れる」と、4日目に入ってしまった
+// ------------------------------------------------------------
+import { addRecipeToPlan, dayLabel, lateIngredients, markCooked, moveRecipe, planDayDate, recipeDate } from "@/lib/planSchedule";
+import { addDays } from "@/lib/dates";
+
+describe("献立の日付と食材の期限", () => {
+  // 3日分の献立がすでにある（小松菜は使っていない）ところに、あと1日の小松菜がある
+  const komatsuna = stock("小松菜", 1, "束", 1);
+  const items = [komatsuna, stock("卵", 10, "個", 10), stock("玉ねぎ", 3, "個", 10), stock("じゃがいも", 3, "個", 10)];
+  const r = (id: string, name: string, ing: [string, number, string][]): Recipe => ({ id, name, minutes: 10, why: "", steps: ["作る"], ingredients: ing.map(([n, a, u]) => ({ name: n, amount: a, unit: u })) });
+  const plan = {
+    createdOn: TODAY, source: "trial" as const, shopping: [], comment: "", doneRecipeIds: [],
+    days: [
+      { day: 1, recipes: [r("a-d1", "卵焼き", [["卵", 2, "個"]])] },
+      { day: 2, recipes: [r("b-d2", "肉じゃが", [["じゃがいも", 2, "個"]])] },
+      { day: 3, recipes: [r("c-d3", "オニオンスープ", [["玉ねぎ", 1, "個"]])] },
+    ],
+  };
+  const ohitashi = r("ohitashi", "小松菜のおひたし", [["小松菜", 0.5, "束"], ["しょうゆ", null as unknown as number, "適量"]]);
+
+  it("【再現】あと1日の小松菜のレシピを献立に入れると、4日目ではなく今日に入る", () => {
+    const res = addRecipeToPlan(plan, ohitashi, items, TODAY);
+    expect(res.date).toBe(TODAY);
+    const day1 = res.plan.days.find((d) => d.day === 1)!;
+    expect(day1.recipes.map((x) => x.name)).toContain("小松菜のおひたし");
+    expect(res.plan.days.some((d) => d.day === 4)).toBe(false);
+    expect(lateIngredients(res.plan, items, TODAY).size).toBe(0);
+    expect(unusedUrgent(res.plan, items, TODAY)).toEqual([]);
+  });
+  it("入れた小松菜のレシピが「次に作るごはん」になる（同じ日なら期限が近い物から）", () => {
+    const res = addRecipeToPlan(plan, ohitashi, items, TODAY);
+    expect(nextRecipe(res.plan, items, TODAY)!.name).toBe("小松菜のおひたし");
+    // 数日前の献立（過ぎた日に卵焼きが残っている）でも、期限の近いほうが先
+    const old = { ...res.plan, createdOn: addDays(TODAY, -3) };
+    const res2 = addRecipeToPlan({ ...plan, createdOn: addDays(TODAY, -3) }, ohitashi, items, TODAY);
+    expect(res2.date).toBe(TODAY);
+    expect(nextRecipe(res2.plan, items, TODAY)!.name).toBe("小松菜のおひたし");
+    expect(nextRecipe(old)!.name).toBe("卵焼き"); // 在庫を渡さないときは、今までどおり並び順
+  });
+  it("急がない食材だけのレシピは、今までどおり最後の日の次に入る", () => {
+    const res = addRecipeToPlan(plan, r("tamago", "ゆで卵", [["卵", 1, "個"]]), items, TODAY);
+    expect(res.date).toBe(addDays(TODAY, 3));
+    expect(res.plan.days.map((d) => d.day)).toEqual([1, 2, 3, 4]);
+  });
+  it("同じレシピを同じ日に2回入れても、id が重ならない", () => {
+    const a = addRecipeToPlan(plan, ohitashi, items, TODAY).plan;
+    const b = addRecipeToPlan(a, ohitashi, items, TODAY).plan;
+    const ids = allRecipes(b).map((x) => x.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.filter((id) => baseId(id) === "ohitashi").length).toBe(2);
+  });
+  it("期限より後の日に入っていると「間に合わない」と分かり、「早めに使う」の注意にも出る", () => {
+    const latePlan = { ...plan, days: [...plan.days, { day: 4, recipes: [{ ...ohitashi, id: "ohitashi-d4" }] }] };
+    const late = lateIngredients(latePlan, items, TODAY);
+    expect(late.get("ohitashi-d4")).toEqual([{ name: "小松菜", expiry: addDays(TODAY, 1) }]);
+    expect(unusedUrgent(latePlan, items, TODAY)).toEqual(["小松菜"]);
+    // 「今日に移す」と解決する
+    const moved = moveRecipe(latePlan, "ohitashi-d4", TODAY);
+    expect(moved.days.map((d) => d.day)).toEqual([1, 2, 3]);
+    expect(recipeDate(moved, "ohitashi-d4", TODAY)).toBe(TODAY);
+    expect(lateIngredients(moved, items, TODAY).size).toBe(0);
+    expect(unusedUrgent(moved, items, TODAY)).toEqual([]);
+  });
+  it("同じ食材が2つあり、新しい方が間に合うなら「間に合わない」とは言わない", () => {
+    const two = [...items, stock("小松菜", 1, "束", 5)];
+    const latePlan = { ...plan, days: [...plan.days, { day: 4, recipes: [{ ...ohitashi, id: "ohitashi-d4" }] }] };
+    expect(lateIngredients(latePlan, two, TODAY).size).toBe(0);
+  });
+  it("数日前に作った献立：過ぎた日のまだ作っていない料理は「今日」として扱い、見出しも正しい", () => {
+    const old = { ...plan, createdOn: addDays(TODAY, -2) };
+    expect(dayLabel(planDayDate(old, 1), TODAY)).toBe("過ぎた日");
+    expect(dayLabel(planDayDate(old, 3), TODAY)).toBe("今日");
+    expect(dayLabel(planDayDate(plan, 2), TODAY)).toBe("明日");
+    expect(recipeDate(old, "a-d1", TODAY)).toBe(TODAY);
+    // 古い献立に足すときも、今日（＝3日目）に入る
+    const res = addRecipeToPlan(old, ohitashi, items, TODAY);
+    expect(res.date).toBe(TODAY);
+    expect(res.plan.days.find((d) => d.day === 3)!.recipes.map((x) => x.name)).toContain("小松菜のおひたし");
+  });
+  it("レシピ画面から「作った」を押しても、献立の同じ料理に「作った」の印が付く", () => {
+    const withIt = addRecipeToPlan(plan, ohitashi, items, TODAY).plan;
+    const marked = markCooked(withIt, ohitashi); // レシピ画面の id は "ohitashi"
+    const id = allRecipes(withIt).find((x) => x.name === "小松菜のおひたし")!.id;
+    expect(marked.doneRecipeIds).toEqual([id]);
+    expect(markCooked(marked, ohitashi)).toBe(marked); // 2回目は何もしない…
+    // …ではなく、2品目があればそちらに付く
+    const twice = addRecipeToPlan(withIt, ohitashi, items, TODAY).plan;
+    const m2 = markCooked(markCooked(twice, ohitashi), ohitashi);
+    expect(m2.doneRecipeIds.length).toBe(2);
+    // 献立にない料理なら献立は変わらない
+    expect(markCooked(plan, r("x", "ないレシピ", []))).toBe(plan);
+  });
+  it("applyCook（作った）でも、レシピ画面から作った料理が献立で「作った」になる", () => {
+    const withIt = addRecipeToPlan(plan, ohitashi, items, TODAY).plan;
+    const d = { ...withItems(items), plan: withIt };
+    const out = applyCook(d, ohitashi, [{ itemId: komatsuna.id, amount: 0.5 }], TODAY).data;
+    expect(out.plan!.doneRecipeIds.length).toBe(1);
+    expect(nextRecipe(out.plan!)!.name).toBe("卵焼き");
+  });
+});
+
+describe("いろいろな冷蔵庫で、お試し献立が期限を守る", () => {
+  // 決まった順に出る「乱数」で、食材の組み合わせ・期限・日数・品数を変えた冷蔵庫を150通り作ります
+  it("期限より後の日に、その食材を使うレシピを入れない（150通り）", { timeout: 120000 }, () => {
+    let seed = 7;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    let checked = 0;
+    for (let n = 0; n < 150; n++) {
+      const items = Array.from({ length: 3 + Math.floor(rnd() * 8) }, () => {
+        const f = FOOD_TABLE[Math.floor(rnd() * FOOD_TABLE.length)];
+        return stock(f.name, f.amount, f.unit, Math.floor(rnd() * 7));
+      });
+      const opts = { days: 1 + Math.floor(rnd() * 5), perDay: 1 + Math.floor(rnd() * 2), allowShopping: rnd() < 0.5 };
+      const plan = buildTrialPlan(withItems(items), TODAY, opts);
+      const late = lateIngredients(plan, items, TODAY);
+      expect([...late.entries()], JSON.stringify({ items: items.map((i) => [i.name, i.baseDays]), opts })).toEqual([]);
+      // 今日が期限の食材は、使うなら1日目
+      for (const d of plan.days) {
+        for (const r of d.recipes) {
+          // （同じ食材で期限の遅い物もあるときは、そちらを使えるので除きます）
+          for (const i of items.filter((x) => x.baseDays === 0 && !items.some((y) => y.baseDays > 0 && sameIngredient(y.name, x.name)))) {
+            if (d.day > 1 && r.ingredients.some((g) => sameIngredient(g.name, i.name)) && !plan.shopping.some((s) => sameIngredient(s.name, i.name))) {
+              throw new Error(`${i.name}（今日まで）が${d.day}日目の${r.name}に入っています`);
+            }
+          }
+        }
+      }
+      checked++;
+    }
+    expect(checked).toBe(150);
+  });
+  it("今日が期限の食材が3つあるとき、1日2品なら1日目に急ぐ物を2つ使い、同じ食材ばかり続けない", () => {
+    const items = [stock("ブロッコリー", 1, "株", 0), stock("さつまいも", 2, "本", 0), stock("ひき肉", 200, "g", 0)];
+    const plan = buildTrialPlan(withItems(items), TODAY, { days: 3, perDay: 2, allowShopping: true });
+    const day1 = plan.days.find((d) => d.day === 1)!.recipes;
+    const used = items.filter((i) => usesIn(day1, i.name)).map((i) => i.name);
+    expect(used.length).toBeGreaterThanOrEqual(2);
+    // 入れられなかった物があれば、その理由がコメントに書いてある
+    const missed = unusedUrgent(plan, items, TODAY);
+    for (const m of missed) expect(plan.comment).toContain(m);
+  });
 });

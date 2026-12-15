@@ -17,7 +17,7 @@ export function isSaved(saved: Recipe[], recipe: Pick<Recipe, "id" | "name">): b
 
 /** 献立の中のレシピは id の後ろに「-d1」が付いているので、元の id に戻します */
 export function baseId(id: string): string {
-  return id.replace(/-d\d+$/, "");
+  return id.replace(/(~\d+)?-d\d+$/, "");
 }
 
 /** 保存・保存の取り消しを切り替えます */

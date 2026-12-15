@@ -257,7 +257,7 @@ function Hero() {
   // 作り置きは「🍱肉じゃが」のように短く出し、レシピ探しには材料（作り置き以外）を使います
   const names = [...new Set(urgent.map((p) => `${foodEmoji(p.item.name)}${p.item.name.replace("（作り置き）", "")}`))];
   const ingredient = urgent.find((p) => !isLeftoverDish(p.item))?.item.name;
-  const next = data.plan ? nextRecipe(data.plan) : null;
+  const next = data.plan ? nextRecipe(data.plan, data.items, today) : null;
   if (next) {
     return (
       <div className="hero mint">

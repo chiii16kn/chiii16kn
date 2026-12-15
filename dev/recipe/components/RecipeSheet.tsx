@@ -17,7 +17,9 @@ import { isUntracked, mergeShopping, missingForRecipe } from "@/lib/planUtils";
 import { isSaved, toggleSaved } from "@/lib/myRecipes";
 import { newId } from "@/lib/ids";
 import type { Swap } from "@/lib/recipeMatch";
-import type { Plan, Recipe } from "@/lib/types";
+import type { Recipe } from "@/lib/types";
+import { addRecipeToPlan, dayLabel } from "@/lib/planSchedule";
+import { addDays, formatShort } from "@/lib/dates";
 
 export function RecipeSheet({ recipe, swaps, onClose }: { recipe: Recipe; swaps: Swap[]; onClose: () => void }) {
   const { data, update, today, notify } = useStore();
@@ -35,14 +37,16 @@ export function RecipeSheet({ recipe, swaps, onClose }: { recipe: Recipe; swaps:
   }
 
   function addToPlan() {
-    update((d) => {
-      const base: Plan = d.plan ?? { createdOn: today, source: "trial", days: [], shopping: [], comment: "", doneRecipeIds: [] };
-      // 最後の日の次の日に入れます（今日の献立がまだ無ければ1日目）
-      const day = base.days.length ? Math.max(...base.days.map((x) => x.day)) + 1 : 1;
-      const r = { ...recipe, id: `${recipe.id}-d${day}`, why: recipe.why || "レシピ画面から選びました。" };
-      return { ...d, plan: { ...base, days: [...base.days, { day, recipes: [r] }] } };
-    });
-    notify("📅 献立の最後に入れました（「献立」画面で見られます）");
+    // 期限の近い食材を使うなら、期限に間に合う日に入れます（最後の日に入れると間に合わないため）
+    const r = addRecipeToPlan(data.plan, { ...recipe, why: recipe.why || "レシピ画面から選びました。" }, data.items, today);
+    update((d) => ({ ...d, plan: r.plan }));
+    const label = dayLabel(r.date, today);
+    const when = `${formatShort(r.date)}${label ? `（${label}）` : ""}`;
+    notify(
+      r.deadline && r.deadline.date < addDays(today, 3)
+        ? `📅 ${r.deadline.name}の期限に間に合うよう、${when}の献立に入れました`
+        : `📅 ${when}の献立に入れました（「献立」画面で見られます）`,
+    );
     onClose();
   }
 

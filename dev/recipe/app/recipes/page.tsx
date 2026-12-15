@@ -85,7 +85,13 @@ export default function RecipesPage() {
             return recipe.kind === filter;
         }
       })
-      .sort((a, b) => b.info.score - a.info.score || (a.recipe.minutes ?? 99) - (b.recipe.minutes ?? 99));
+      // 探す言葉があるときは、料理名が合う物を先に（同じ名前 → 名前に含む → 材料だけ合う物の順）
+      .sort((a, b) => nameRank(b.recipe.name) - nameRank(a.recipe.name) || b.info.score - a.info.score || (a.recipe.minutes ?? 99) - (b.recipe.minutes ?? 99));
+    function nameRank(name: string): number {
+      if (!q) return 0;
+      const n = basicNormalize(name);
+      return n === q ? 2 : n.includes(q) ? 1 : 0;
+    }
   }, [allowed, rows, today, query, ingFilter, filter, data.saved]);
 
   if (!ready) return <p className="muted">読み込み中…</p>;

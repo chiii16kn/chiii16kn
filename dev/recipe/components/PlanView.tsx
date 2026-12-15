@@ -8,6 +8,7 @@
 //   ・作り終えたレシピは小さくたたむ
 // ============================================================
 
+import { dayLabel, lateIngredients, moveRecipe, planDayDate, type LateIngredient } from "@/lib/planSchedule";
 import { planText, shareText } from "@/lib/share";
 import { servingsLabel } from "@/lib/servings";
 import Link from "next/link";
@@ -28,7 +29,7 @@ interface Props {
 }
 
 export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
-  const { today, notify } = useStore();
+  const { today, notify, update } = useStore();
   const [cookMode, setCookMode] = useState<Recipe | null>(null);
 
   /** 献立を家族や同居人に送ります（共有画面がなければコピー） */
@@ -37,9 +38,11 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
     if (r === "copied") notify("📋 献立をコピーしました。LINEなどに貼り付けて送れます");
     if (r === "error") notify("送れませんでした。もう一度お試しください");
   }
-  const next = nextRecipe(plan);
+  const next = nextRecipe(plan, items, today);
   // 早めに使いたいのに、献立（まだ作っていないレシピ）に入っていない食材
   const missed = unusedUrgent(plan, items, today);
+  // 期限より後の日に入っている材料（レシピごと）
+  const late = lateIngredients(plan, items, today);
   const nextMissing = next ? missingForRecipe(next, items) : [];
   const all = allRecipes(plan);
   const doneCount = all.filter((r) => plan.doneRecipeIds.includes(r.id)).length;
@@ -98,7 +101,7 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
 
       {missed.length > 0 && (
         <div className="notice warn">
-          <p style={{ margin: "0 0 6px", fontWeight: 700 }}>⚠️ 早めに使いたい食材が、この献立に入っていません</p>
+          <p style={{ margin: "0 0 6px", fontWeight: 700 }}>⚠️ 早めに使いたい食材が、期限までに使う予定になっていません</p>
           <div className="chips">
             {missed.map((n) => (
               <Link key={n} className="chip small-btn" href={`/recipes?ing=${encodeURIComponent(n)}`}>
@@ -107,7 +110,7 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
             ))}
           </div>
           <p className="small" style={{ margin: "6px 0 0" }}>
-            右上の「作り直す」で献立を作り直すと、入れられることがあります。
+            {late.size > 0 ? "下の料理の「今日に移す」を押すか、" : ""}右上の「作り直す」で献立を作り直すと、間に合うようにできます。
           </p>
         </div>
       )}
@@ -126,8 +129,8 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
           <h2 className="day-head">
             <span className="day-pill">{day.day}日目</span>
             <span className="muted small">
-              {formatShort(addDays(plan.createdOn, day.day - 1))}
-              {day.day === 1 && "・今日"}
+              {formatShort(planDayDate(plan, day.day))}
+              {dayLabel(planDayDate(plan, day.day), today) && `・${dayLabel(planDayDate(plan, day.day), today)}`}
             </span>
           </h2>
           {day.recipes.map((r) => (
@@ -137,6 +140,12 @@ export function PlanView({ plan, items, onCook, onAddShopping }: Props) {
               items={items}
               done={plan.doneRecipeIds.includes(r.id)}
               isNext={r.id === next?.id}
+              late={late.get(r.id) ?? []}
+              onMoveToday={() => {
+                const before = plan;
+                update((d) => (d.plan ? { ...d, plan: moveRecipe(d.plan, r.id, today) } : d));
+                notify(`📅「${r.name}」を今日（${formatShort(today)}）に移しました`, () => update((d) => ({ ...d, plan: before })));
+              }}
               onCook={() => onCook(r)}
               onCookMode={() => setCookMode(r)}
               onAddShopping={onAddShopping}
@@ -196,6 +205,8 @@ function RecipeCard({
   items,
   done,
   isNext,
+  late,
+  onMoveToday,
   onCook,
   onCookMode,
   onAddShopping,
@@ -204,6 +215,9 @@ function RecipeCard({
   items: Ingredient[];
   done: boolean;
   isNext: boolean;
+  /** 期限に間に合わない材料（作る予定の日より前に期限になる物） */
+  late: LateIngredient[];
+  onMoveToday: () => void;
   onCook: () => void;
   onCookMode: () => void;
   onAddShopping: Props["onAddShopping"];
@@ -223,11 +237,10 @@ function RecipeCard({
   const missing = missingForRecipe(recipe, items);
   return (
     <div className={`card recipe ${isNext ? "is-next" : ""}`}>
+      {/* 料理名と☆。時間・人数は名前の下の行に出します（長い名前でも画面からはみ出さないように） */}
       <div className="card-row">
-        <h3>{recipe.name}</h3>
-        <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          {recipe.minutes !== null && <span className="time-pill">約{recipe.minutes}分</span>}
-          {servingsLabel(recipe) && <span className="time-pill mint">{servingsLabel(recipe)}</span>}
+        <h3 style={{ minWidth: 0, overflowWrap: "anywhere" }}>{recipe.name}</h3>
+        <span style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0 }}>
           <button
             className="star"
             aria-pressed={saved}
@@ -241,6 +254,22 @@ function RecipeCard({
           </button>
         </span>
       </div>
+      {(recipe.minutes !== null || servingsLabel(recipe)) && (
+        <div className="pill-row">
+          {recipe.minutes !== null && <span className="time-pill">約{recipe.minutes}分</span>}
+          {servingsLabel(recipe) && <span className="time-pill mint">{servingsLabel(recipe)}</span>}
+        </div>
+      )}
+      {late.length > 0 && (
+        <div className="notice warn late-warn" role="alert">
+          <span>
+            ⏰ {late.map((x) => `${x.name}の期限（${formatShort(x.expiry)}）`).join("・")}より後の日になっています
+          </span>
+          <button className="small-btn" onClick={onMoveToday}>
+            今日に移す
+          </button>
+        </div>
+      )}
       {recipe.why && <p className="why">💡 {recipe.why}</p>}
 
       <div className="chips">

@@ -1155,6 +1155,14 @@ button.peach-btn {
   box-shadow: 0 4px 0 var(--peach-shadow);
 }
 
+/* 献立のカード：料理名の下の「約○分」「○人分」 */
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 6px;
+}
+
 /* ☆保存ボタン（献立のカードの右上） */
 button.star {
   min-height: 40px;
@@ -1512,4 +1520,17 @@ button.tip-close {
 /* 小窓に注目を移したときの枠線は出さない（ボタンなどの枠線はそのまま） */
 .sheet:focus {
   outline: none;
+}
+
+/* 献立：期限に間に合わない材料の知らせ */
+/* 文を上に、「今日に移す」を下に（狭い画面で文が細切れにならないように） */
+.late-warn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+  margin: 8px 0;
+}
+.late-warn button {
+  width: 100%;
 }
