@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/components/StoreProvider";
 import { PageHeader } from "@/components/PageHeader";
+import { FlowSteps, NextBar } from "@/components/Flow";
 import { ClaudeBridge } from "@/components/ClaudeBridge";
 import { buildReceiptPrompt, parseReceiptResponse, rowToItemInput, type ReceiptRow } from "@/lib/receipt";
 import { createItem } from "@/lib/inventory";
@@ -45,8 +46,9 @@ export default function ReceiptPage() {
       }
       return next;
     });
-    notify(`${chosen.length} 件を在庫に登録しました`);
-    router.push("/");
+    notify(`🧾 ${chosen.length} 件を冷蔵庫に入れました`);
+    // 流れの続き：入れ終わったら「食材を入れる」画面へ戻り、そこから「ごはんを決める」へ進めます
+    router.push("/add");
   }
 
   // ---------- 読み取り後：確認と修正 ----------
@@ -56,6 +58,7 @@ export default function ReceiptPage() {
     const high = rows.filter((r) => !r.low);
     return (
       <>
+        <FlowSteps current="add" />
         <PageHeader icon="🧾" title="読み取り結果の確認" sub="黄色の行だけ確かめて、登録してください" />
         {warnings.map((w, i) => (
           <p key={i} className="notice small">
@@ -87,12 +90,10 @@ export default function ReceiptPage() {
             {error}
           </p>
         )}
-        <div className="btn-row">
-          <button onClick={register}>✅ チェックした食材を登録</button>
-          <button className="secondary" onClick={() => setRows(null)}>
-            やり直す
-          </button>
-        </div>
+        <button className="secondary full" style={{ marginTop: 12 }} onClick={() => setRows(null)}>
+          やり直す
+        </button>
+        <NextBar actions={[{ label: "✅ チェックした食材を冷蔵庫に入れる", onClick: register }]} />
       </>
     );
   }
@@ -100,9 +101,11 @@ export default function ReceiptPage() {
   // ---------- 読み取り前：Claude とのやり取り ----------
   return (
     <>
+      <FlowSteps current="add" />
       <PageHeader icon="🧾" title="レシート読み取り" sub="Claudeアプリで写真を読み取って、結果を貼り付けます（追加料金なし）" />
       <div className="card">
         <ClaudeBridge
+          nextBar
           getPrompt={() => buildReceiptPrompt(today)}
           sendStep={
             <>

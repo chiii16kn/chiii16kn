@@ -1,45 +1,50 @@
 "use client";
 // ============================================================
-// 「献立」画面です。
-// ・献立があるとき：次に作るごはん、日ごとのレシピを表示（「作った」で在庫から引く）
-// ・献立を作るとき：
-//     何日分・1日の品数・買い物するか を大きなボタンで選び、
-//     「お試しで作る」（アプリの見本レシピ・すぐできる）か
-//     「Claudeに相談」（コピー → Claudeアプリ → 貼り付け）を選びます。
+// 「ごはんを決める」画面です（流れの ②）。
+// ・献立がまだ無いとき（または「作り直す」）：
+//     何日分・1日の品数・買い物するか を選び、
+//     いちばん大きい「Claudeに相談する」（コピー → Claudeアプリ → 貼り付け）で献立を決めます。
+//     Claude を使わずに試したいときは、小さな「お試し（見本レシピ）」も使えます。
+// ・献立があるとき：次に作るごはんと、そのために買い足す食材と量を表示します。
+//     画面の下の大きなボタンで「足りない物を買う」（③）か「作る」（④）へ進みます。
 // ============================================================
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useStore } from "@/components/StoreProvider";
 import { PlanView } from "@/components/PlanView";
-import { CookFlow } from "@/components/CookFlow";
 import { ClaudeBridge } from "@/components/ClaudeBridge";
 import { Disclaimer } from "@/components/Disclaimer";
+import { FlowSteps, NextBar } from "@/components/Flow";
 import { buildTrialPlan } from "@/lib/trialPlan";
 import { SAMPLE_RECIPES } from "@/lib/sampleRecipes";
 import { buildRecipePrompt } from "@/lib/prompts";
 import { parsePlanResponse } from "@/lib/planParse";
-import { servingsOf, tagPlanServings } from "@/lib/servings";
-import { allRecipes, mergeShopping, nextRecipe, removeAvoided, type Missing } from "@/lib/planUtils";
+import { activeServings, tagPlanServings } from "@/lib/servings";
+import { allRecipes, mergeShopping, missingForRecipe, nextRecipe, removeAvoided, type Missing } from "@/lib/planUtils";
+import { cookHref, withFlow } from "@/lib/flow";
 import { baseId } from "@/lib/myRecipes";
 import { newId } from "@/lib/ids";
 import type { Plan, Recipe } from "@/lib/types";
 
 export default function SuggestPage() {
   const { data, update, ready, today, notify } = useStore();
+  const router = useRouter();
   const [days, setDays] = useState(3);
   const [perDay, setPerDay] = useState(1);
+  // 指示書：買い足しを前提にしてよい。最初から「買い物してもいい」にしておきます
   const [allowShopping, setAllowShopping] = useState(true);
   const [extra, setExtra] = useState("");
   const [showBuilder, setShowBuilder] = useState(false);
-  const [claudeOpen, setClaudeOpen] = useState(false);
-  const [cooking, setCooking] = useState<Recipe | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
 
   if (!ready) return <p className="muted">読み込み中…</p>;
 
   const plan = data.plan;
-  const builderOpen = showBuilder || !plan;
+  const next = plan ? nextRecipe(plan, data.items, today) : null;
+  // 献立が無い・全部作り終えた・「作り直す」を押した ときは、献立を決める画面を出します
+  const builderOpen = showBuilder || !plan || !next;
 
   /** 新しい献立を保存します。苦手な食材を含むレシピは外します */
   function savePlan(p: Plan, extraWarnings: string[] = []) {
@@ -50,42 +55,55 @@ export default function SuggestPage() {
       notify("使えるレシピが残りませんでした。条件を変えてもう一度お試しください");
       return false;
     }
-    update((d) => ({ ...d, plan: cleaned }));
+    update((d) => withFlow({ ...d, plan: cleaned }, "decide", today));
     setWarnings(w);
     setShowBuilder(false);
-    setClaudeOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
     return true;
   }
 
-  function addShopping(list: Missing[], forRecipe: string) {
+  /** 足りない食材を買い物リストに入れて、買い物の画面へ進みます（③） */
+  function goShopping(list: Missing[], recipe: Recipe | null) {
     const adds = list.map((m) => ({
       id: newId(),
       name: m.name,
       amount: m.amount > 0 ? m.amount : null,
       unit: m.unit,
-      forRecipe: m.forRecipe ?? forRecipe,
+      forRecipe: m.forRecipe ?? recipe?.name ?? "",
       checked: false,
     }));
-    update((d) => ({ ...d, shopping: mergeShopping(d.shopping, adds) }));
+    update((d) => withFlow({ ...d, shopping: mergeShopping(d.shopping, adds) }, "shop", today, recipe));
     notify(`🛒 買い物リストに ${adds.length} 件入れました`);
+    router.push("/shopping");
   }
 
-  const unfinished = plan ? nextRecipe(plan) !== null : false;
+  function makeTrial() {
+    // 作り直すときは、前の献立のレシピを出にくくして、別の組み合わせを提案します
+    const avoid = plan ? allRecipes(plan).map((r) => baseId(r.id)) : [];
+    const p = buildTrialPlan(data, today, { days, perDay, allowShopping, avoid });
+    // 条件に合うレシピがなかったときは、理由を表示して終わります
+    if (p.days.length === 0) return setWarnings([p.comment]);
+    if (savePlan(p)) notify("🎲 見本レシピで献立を作りました（お試し）");
+  }
+
+  const nextMissing = next ? missingForRecipe(next, data.items) : [];
 
   return (
     <>
+      <FlowSteps current="decide" />
       <header className="page-header">
         <div>
-          <h1>献立</h1>
-          <p className="page-sub">{builderOpen ? "期限が近い食材から使い切ります" : plan?.source === "trial" ? "お試しで作った献立" : "Claudeが考えた献立"}</p>
+          <h1>ごはんを決める</h1>
+          <p className="page-sub">
+            {builderOpen ? "期限が近い食材から、数日かけて使い切る献立を決めます" : plan?.source === "trial" ? "お試し（見本レシピ）の献立" : "Claudeが考えた献立"}
+          </p>
         </div>
-        {plan && !showBuilder && (
+        {plan && next && !showBuilder && (
           <button className="secondary small-btn" onClick={() => setShowBuilder(true)}>
             作り直す
           </button>
         )}
-        {plan && showBuilder && (
+        {plan && next && showBuilder && (
           <button className="ghost small-btn" onClick={() => setShowBuilder(false)}>
             戻る
           </button>
@@ -103,13 +121,31 @@ export default function SuggestPage() {
         </div>
       )}
 
-      {plan && !showBuilder && <PlanView plan={plan} items={data.items} onCook={setCooking} onAddShopping={addShopping} />}
+      {!builderOpen && plan && next && (
+        <>
+          <PlanView plan={plan} items={data.items} onShop={goShopping} onRemake={() => setShowBuilder(true)} />
+          {/* 次へ：足りない物があれば買い物へ。なければ作る画面へ */}
+          <NextBar
+            actions={
+              nextMissing.length > 0
+                ? [
+                    { label: "買わずに作る", href: cookHref(next.id), secondary: true },
+                    { label: "🛒 足りない物を買う", onClick: () => goShopping(nextMissing, next) },
+                  ]
+                : [{ label: `🍳「${next.name}」を作る`, href: cookHref(next.id) }]
+            }
+          />
+        </>
+      )}
 
       {builderOpen && (
         <>
+          {plan && !next && allRecipes(plan).length > 0 && (
+            <div className="notice info">今の献立はすべて作り終えました。おつかれさまでした！次の献立を決めましょう。</div>
+          )}
           {data.items.length === 0 && (
             <div className="notice info">
-              冷蔵庫がからっぽです。<Link href="/add">食材を入れる</Link>と、期限が近い物を優先した献立になります（このままでも、買い物する前提で作れます）。
+              冷蔵庫がからっぽです。<Link href="/add">食材を入れる</Link>と、期限が近い物を優先した献立になります（このままでも、買い物する前提で決められます）。
             </div>
           )}
 
@@ -147,62 +183,42 @@ export default function SuggestPage() {
             </div>
           </div>
 
-          {unfinished && <p className="small lack">作ると、今の献立は新しい献立に置き換わります。</p>}
+          {plan && next && <p className="small lack">新しい献立を決めると、今の献立と置き換わります。</p>}
 
-          <button
-            className="choice peach"
-            onClick={() => {
-              // 作り直すときは、前の献立のレシピを出にくくして、別の組み合わせを提案します
-              const avoid = plan ? allRecipes(plan).map((r) => baseId(r.id)) : [];
-              const p = buildTrialPlan(data, today, { days, perDay, allowShopping, avoid });
-              // 条件に合うレシピがなかったときは、理由を表示して終わります
-              if (p.days.length === 0) return setWarnings([p.comment]);
-              if (savePlan(p)) notify("🎲 献立を作りました");
-            }}
-          >
-            <span className="choice-emoji" aria-hidden>
-              🎲
-            </span>
-            <span>
-              <strong>お試しで作る</strong>
-              <span className="sub">見本レシピ{SAMPLE_RECIPES.length}品{data.saved.length ? `＋レシピ帳${data.saved.length}品` : ""}から、期限が近い食材を先に使う献立をすぐ作ります</span>
-            </span>
-          </button>
-
-          <button className="choice sky" onClick={() => setClaudeOpen((o) => !o)} aria-expanded={claudeOpen}>
-            <span className="choice-emoji" aria-hidden>
-              ✨
-            </span>
-            <span>
-              <strong>Claudeに相談する</strong>
-              <span className="sub">コピー → Claudeアプリ → 貼り付け で、もっと色々な献立に</span>
-            </span>
-          </button>
-
-          {claudeOpen && (
-            <div className="card">
-              <div className="field" style={{ marginTop: 0 }}>
-                <label htmlFor="opt-extra">ほかの希望（なくてもOK）</label>
-                <input id="opt-extra" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="例：電子レンジ中心で／15分以内" />
-              </div>
-              <ClaudeBridge
-                getPrompt={() => buildRecipePrompt(data, today, { days, perDay, allowShopping, extra })}
-                onPaste={(text) => {
-                  const r = parsePlanResponse(text, today);
-                  if (!r.ok) return { ok: false, error: r.error, hint: r.hint };
-                  const saved = savePlan(tagPlanServings(r.value, servingsOf(data.settings)), r.warnings);
-                  if (saved) notify("✨ Claudeの献立を読み取りました");
-                  return saved
-                    ? { ok: true }
-                    : { ok: false, error: "苦手・アレルギーの食材を除くと、使えるレシピが残りませんでした。", hint: "依頼文をもう一度送ってみてください。" };
-                }}
-              />
+          {/* 主役：Claudeに相談 */}
+          <section className="claude-main" aria-labelledby="claude-title">
+            <h2 id="claude-title">✨ Claudeに相談する</h2>
+            <p className="small" style={{ marginTop: 0 }}>
+              冷蔵庫の中身・期限・苦手な物をまとめた依頼文をコピーして、Claudeアプリで献立を考えてもらいます（追加料金なし）。
+            </p>
+            <div className="field" style={{ marginTop: 0 }}>
+              <label htmlFor="opt-extra">ほかの希望（なくてもOK）</label>
+              <input id="opt-extra" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="例：電子レンジ中心で／15分以内" />
             </div>
-          )}
+            <ClaudeBridge
+              nextBar
+              getPrompt={() => buildRecipePrompt(data, today, { days, perDay, allowShopping, extra })}
+              onPaste={(text) => {
+                const r = parsePlanResponse(text, today);
+                if (!r.ok) return { ok: false, error: r.error, hint: r.hint };
+                const saved = savePlan(tagPlanServings(r.value, activeServings(data.settings)), r.warnings);
+                if (saved) notify("✨ Claudeの献立を読み取りました");
+                return saved
+                  ? { ok: true }
+                  : { ok: false, error: "苦手・アレルギーの食材を除くと、使えるレシピが残りませんでした。", hint: "依頼文をもう一度送ってみてください。" };
+              }}
+            />
+          </section>
+
+          {/* 脇役：お試し（見本レシピ） */}
+          <button className="ghost trial-link" onClick={makeTrial}>
+            🎲 お試し：Claudeを使わず、見本レシピ{SAMPLE_RECIPES.length}品から作る
+          </button>
+          <p className="muted small" style={{ textAlign: "center", marginTop: 0 }}>
+            お試しは、アプリに入っている見本のレシピだけで組み立てます。
+          </p>
         </>
       )}
-
-      {cooking && <CookFlow recipe={cooking} onClose={() => setCooking(null)} />}
     </>
   );
 }

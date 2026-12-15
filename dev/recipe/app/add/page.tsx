@@ -1,16 +1,17 @@
 "use client";
 // ============================================================
-// 「追加」画面です（冷蔵庫の右下の「＋」から開きます）。
+// 「食材を入れる」画面です（ホームの「買い物してきた」から開きます）。流れの ① です。
 //   ・よく買う食材：絵文字のタイルをタップするだけで追加（量は前回と同じ・買った日は今日）
 //   ・レシートから：Claudeアプリでレシートを読み取って、まとめて追加
 //   ・食材の一覧：分類のタブと検索で、約70種類の食材からタップで追加
 //   ・自分で入力：名前・量・メモなどを細かく入れる（小窓で開きます）
+// 入れ終わったら、画面の下の「次へ：ごはんを決める」で、献立を決める画面へ進みます。
 // ============================================================
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useStore } from "@/components/StoreProvider";
+import { FlowSteps, NextBar } from "@/components/Flow";
 import { ItemForm } from "@/components/ItemForm";
 import { Sheet } from "@/components/Sheet";
 import { createItem } from "@/lib/inventory";
@@ -24,7 +25,6 @@ import type { AppData, Ingredient } from "@/lib/types";
 
 export default function AddPage() {
   const { data, update, ready, today, notify } = useStore();
-  const router = useRouter();
   // 自分で入力の小窓：null＝閉じている／文字＝その名前を入れた状態で開く
   const [formName, setFormName] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -35,6 +35,7 @@ export default function AddPage() {
   if (!ready) return <p className="muted">読み込み中…</p>;
 
   const candidates = quickCandidates(data.buyStats, 15);
+  const addedCount = Object.values(added).reduce((a, b) => a + b, 0);
   const catalog = searchCatalog(query, cat);
 
   /** 追加して、「取り消す」で追加前の状態に戻せるようにします */
@@ -56,14 +57,12 @@ export default function AddPage() {
 
   return (
     <>
+      <FlowSteps current="add" />
       <header className="page-header">
         <div>
           <h1>食材を入れる</h1>
-          <p className="page-sub">タップするだけで冷蔵庫に入ります</p>
+          <p className="page-sub">買ってきた物をタップするだけで冷蔵庫に入ります</p>
         </div>
-        <button className="secondary small-btn" onClick={() => router.push("/")}>
-          完了
-        </button>
       </header>
 
       <div className="tiles" style={{ gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
@@ -150,6 +149,11 @@ export default function AddPage() {
           <span className="sub">名前・量・メモ（冷凍した等）を入れます</span>
         </span>
       </button>
+
+      <NextBar
+        note={addedCount > 0 ? `この画面で ${addedCount} 品入れました` : undefined}
+        actions={[{ label: "次へ：ごはんを決める 🍳", href: "/suggest" }]}
+      />
 
       {formName !== null && (
         <Sheet title="自分で入力" onClose={() => setFormName(null)}>

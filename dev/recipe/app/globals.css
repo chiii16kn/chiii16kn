@@ -58,9 +58,11 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* ---- ダークモード：iPhone などが「ダーク」の設定のときは、夜でもまぶしくない色にします ----
-   色の名前（--bg など）はそのままで、中身だけを入れかえています */
-@media (prefers-color-scheme: dark) {
+/* ---- ダークモード（今は隠しています）----
+   指示書にない機能のため、2026-12-15 に画面から外しました。中身は残してあります。
+   戻すときは、下の「 and (max-width: 0px)」を消すだけです（画面の幅が0以下になることはないので、今は使われません）。
+   色の名前（--bg など）はそのままで、中身だけを入れかえる仕組みです */
+@media (prefers-color-scheme: dark) and (max-width: 0px) {
   :root {
     --bg: #1d1916;
     --card: #2a2420;
@@ -772,7 +774,8 @@ textarea:focus {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(96px + var(--safe-bottom));
+  /* 画面の下には「次へ」のボタンがあるので、お知らせは画面の上に出します（ボタンを隠さないように） */
+  top: calc(10px + env(safe-area-inset-top, 0px));
   background: var(--toast);
   color: #fff;
   padding: 12px 16px;
@@ -1155,6 +1158,14 @@ button.peach-btn {
   box-shadow: 0 4px 0 var(--peach-shadow);
 }
 
+/* 献立のカード：料理名の下の「約○分」「○人分」 */
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 6px;
+}
+
 /* ☆保存ボタン（献立のカードの右上） */
 button.star {
   min-height: 40px;
@@ -1512,4 +1523,250 @@ button.tip-close {
 /* 小窓に注目を移したときの枠線は出さない（ボタンなどの枠線はそのまま） */
 .sheet:focus {
   outline: none;
+}
+
+/* 献立：期限に間に合わない材料の知らせ */
+/* 文を上に、「今日に移す」を下に（狭い画面で文が細切れにならないように） */
+.late-warn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+  margin: 8px 0;
+}
+.late-warn button {
+  width: 100%;
+}
+
+
+/* ============================================================
+   使う流れの案内（2026-12-15 作り直し）
+   ============================================================ */
+
+/* 画面の上の「段階の帯」：① 冷蔵庫 → ② 決める → ③ 買い物 → ④ 作る → ⑤ 整理 */
+.flow-steps {
+  list-style: none;
+  display: flex;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 0;
+}
+.flow-steps li {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  position: relative;
+}
+/* 丸と丸をつなぐ線 */
+.flow-steps li + li::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  right: 50%;
+  width: 100%;
+  height: 3px;
+  background: var(--line-strong);
+  z-index: 0;
+}
+.flow-steps li.past::before,
+.flow-steps li.now::before {
+  background: var(--accent);
+}
+.flow-num {
+  position: relative;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.flow-steps li.past .flow-num {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.flow-steps li.now .flow-num {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.flow-steps li.now {
+  color: var(--accent-text);
+}
+
+/* 画面の下の「次へ」ボタン（下のメニューのすぐ上に固定） */
+.next-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(80px + var(--safe-bottom));
+  z-index: 19;
+  padding: 10px 16px;
+  background: linear-gradient(to bottom, rgba(255, 248, 240, 0), var(--bg) 22%);
+}
+.next-row {
+  max-width: 528px;
+  margin: 0 auto;
+  display: flex;
+  gap: 10px;
+}
+.next-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 62px;
+  font-size: 1.1rem;
+  box-shadow: 0 4px 0 var(--peach-shadow);
+}
+.next-row > :not(.secondary) {
+  background: var(--peach-strong);
+  color: var(--peach-strong-text);
+}
+.next-row > .secondary {
+  box-shadow: inset 0 0 0 2px var(--accent), 0 4px 0 var(--line-strong);
+}
+.next-note {
+  max-width: 528px;
+  margin: 0 auto 6px;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+/* 次へのボタンがある画面は、その高さぶん画面の下の余白を広げます（中身がボタンに隠れないように） */
+main:has(.next-bar) {
+  padding-bottom: calc(200px + var(--safe-bottom));
+}
+
+/* ホームの「続きから」 */
+.resume {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--lavender);
+  color: var(--lavender-text);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  text-decoration: none;
+  font-weight: 700;
+  min-height: 56px;
+}
+.resume .resume-sub {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.resume .resume-go {
+  margin-left: auto;
+  font-size: 1.4rem;
+}
+
+/* 献立を決める画面：Claudeに相談（主役）と、お試し（小さく） */
+.claude-main {
+  background: var(--sky);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin: 12px 0;
+}
+.claude-main h2 {
+  margin: 0 0 4px;
+  color: var(--sky-text);
+}
+.trial-link {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font-size: 0.95rem;
+}
+
+/* ボタンの中で、絵文字を上・文字を下に重ねる（狭い画面で2つ並べても文字が切れないように） */
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
+  font-size: 1rem;
+}
+.stack > span {
+  white-space: nowrap;
+}
+
+/* 作る画面：使う食材と量の一覧（1行に1つ。足りない物はオレンジ） */
+.ing-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ing-list li {
+  display: grid;
+  grid-template-columns: 1.6em 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+  background: var(--card);
+  border-radius: 14px;
+  padding: 10px 12px;
+  box-shadow: var(--shadow);
+}
+.ing-list .ing-name {
+  font-weight: 700;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ing-list .ing-amount {
+  font-weight: 700;
+}
+.ing-list .ing-state {
+  font-size: 0.8rem;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: var(--mint);
+  color: var(--mint-text);
+}
+.ing-list li.need .ing-state {
+  background: var(--peach);
+  color: var(--peach-text);
+}
+.ing-list li.seasoning .ing-state {
+  background: var(--soft);
+  color: var(--muted);
+}
+/* 作り方は大きめの文字で（料理中に読みやすいように） */
+.big-steps li {
+  font-size: 1.05rem;
+  margin-bottom: 10px;
+}
+
+/* 画面には出さず、読み上げ（VoiceOver）だけで読む文字 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* 幅の狭いiPhone（SEなど）：見出しと切りかえボタンの文字が折り返さないよう、少し小さく */
+@media (max-width: 360px) {
+  .page-header h1 {
+    font-size: 1.35rem;
+    white-space: nowrap;
+  }
+  .segmented button {
+    font-size: 0.92rem;
+    padding: 6px 4px;
+    white-space: nowrap;
+  }
 }

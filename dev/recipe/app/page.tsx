@@ -1,14 +1,16 @@
 "use client";
 // ============================================================
-// 「冷蔵庫」画面（トップ）です。
-//   1. 大きな案内カード：今いちばんやるとよいことを1つだけ
-//   2. 食材のタイル：絵文字＋名前＋残り日数。タイルの色が急ぎ具合
+// ホーム（冷蔵庫）画面です。
+//   1. 続きから：流れの途中で閉じたとき、続きの画面へ1回で戻れます
+//   2. 次に作るごはん：献立があるとき
+//   3. 食材のタイル：期限の近い順。絵文字＋名前＋残り日数。タイルの色が急ぎ具合
 //        ピンク＝目安を過ぎた／ピーチ＝今日まで／レモン＝2日以内／白＝まだ大丈夫
-//   3. 右下の「＋」：食材を追加
+//   4. 画面の下の大きなボタン2つ：「買い物してきた」「ごはんを決める」
 // タイルをタップすると、「使った」「編集」ができる小窓が開きます。
 // ============================================================
 
-import { DemoStartButton } from "@/components/DemoMode";
+import { NextBar } from "@/components/Flow";
+import { cookHref, resumeOf } from "@/lib/flow";
 import { estimateValue } from "@/lib/money";
 import { InstallTip } from "@/components/KeepSafe";
 import { fmtAmount } from "@/lib/amount";
@@ -19,13 +21,12 @@ import { Disclaimer } from "@/components/Disclaimer";
 import { Sheet } from "@/components/Sheet";
 import { ItemForm } from "@/components/ItemForm";
 import { prioritize, urgencyOf, type PrioritizedItem } from "@/lib/priority";
-import { isLeftoverDish, removeItem, roundAmount, subtract, updateItem } from "@/lib/inventory";
+import { removeItem, roundAmount, subtract, updateItem } from "@/lib/inventory";
 import { formatShort } from "@/lib/dates";
 import { nextRecipe } from "@/lib/planUtils";
 import { foodEmoji } from "@/lib/foodEmoji";
 import { findFood } from "@/lib/foodData";
 import { logFood } from "@/lib/foodLog";
-import { buildExpiryCalendar } from "@/lib/calendar";
 import type { AppData, Ingredient } from "@/lib/types";
 
 /** 冷蔵庫の絞り込み（食材表の分類をまとめた物） */
@@ -77,21 +78,6 @@ export default function FridgePage() {
     });
   }
 
-  /** 期限の目安を、カレンダーに入れるファイル（.ics）として書き出します */
-  function exportCalendar() {
-    const { text, count } = buildExpiryCalendar(data.items, today);
-    if (count === 0) return notify("2週間以内に期限の目安が来る食材はありません");
-    const url = URL.createObjectURL(new Blob([text], { type: "text/calendar" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `meguru-kigen-${today}.ics`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    notify(`📅 ${count}日分の予定を書き出しました。開くとカレンダーに追加できます`);
-  }
-
   return (
     <>
       <header className="page-header">
@@ -103,27 +89,24 @@ export default function FridgePage() {
         </div>
       </header>
 
+      <Resume />
       {all.length === 0 ? (
         <div className="welcome">
           <div className="big-emoji">🧊🍳♻️</div>
           <h2 style={{ marginTop: 4 }}>めぐるごはんへようこそ</h2>
-          <p className="small">冷蔵庫の食材を、期限が近い物から使い切るためのアプリです。</p>
-          <Link className="btn full" href="/add" style={{ marginTop: 6 }}>
-            ＋ 食材を入れてはじめる
-          </Link>
-          <DemoStartButton />
+          <p className="small">冷蔵庫の食材を、期限が近い物から、数日かけて使い切るためのアプリです。</p>
           <ol className="welcome-steps">
             <li>
               <strong>食材を入れる</strong>
-              <span>よく買う食材はタップだけ。レシートからもまとめて入れられます</span>
+              <span>下の「買い物してきた」から。よく買う食材はタップだけ、レシートからもまとめて入れられます</span>
             </li>
             <li>
-              <strong>献立を作る</strong>
-              <span>期限が近い食材から使う、数日分の献立をすぐに作ります</span>
+              <strong>ごはんを決める</strong>
+              <span>Claudeに相談して、期限が近い食材から使い切る数日分の献立を決めます</span>
             </li>
             <li>
-              <strong>「作った！」を押す</strong>
-              <span>使った分が冷蔵庫から引かれ、使い切り率が記録されます</span>
+              <strong>作って、余りを整理する</strong>
+              <span>使った分を冷蔵庫から引き、残りを次のごはんにつなげます</span>
             </li>
           </ol>
           <p className="muted small" style={{ marginTop: 10 }}>
@@ -132,7 +115,7 @@ export default function FridgePage() {
         </div>
       ) : (
         <>
-          <Hero />
+          <NextMeal />
           <InstallTip />
           <Disclaimer />
 
@@ -194,18 +177,16 @@ export default function FridgePage() {
               まだ大丈夫
             </span>
           </p>
-          <button className="secondary full small-btn" style={{ marginTop: 12 }} onClick={exportCalendar}>
-            📅 期限の目安をカレンダーに入れる
-          </button>
         </>
       )}
 
-      {/* 右下の大きな「＋」ボタン */}
-      {all.length > 0 && (
-        <Link className="fab" href="/add" aria-label="食材を追加">
-          ＋
-        </Link>
-      )}
+      {/* 画面の下の大きなボタン2つ（指示書：ホームは冷蔵庫の中身と、大きなボタン2つ） */}
+      <NextBar
+        actions={[
+          { label: <span className="stack">🛒<span>買い物してきた</span></span>, href: "/add", secondary: true },
+          { label: <span className="stack">🍳<span>ごはんを決める</span></span>, href: "/suggest" },
+        ]}
+      />
 
       {selected && (
         <ItemSheet
@@ -250,44 +231,38 @@ export default function FridgePage() {
   );
 }
 
-/** 大きな案内カード：今いちばんやるとよいことを1つだけ出します */
-function Hero() {
+/** 続きから：流れの途中（買い物・作る・整理）で閉じたとき、続きの画面へ戻るカード */
+function Resume() {
   const { data, today } = useStore();
-  const urgent = prioritize(data.items.filter((x) => x.amount > 0), today).filter((p) => p.daysLeft >= 0 && p.daysLeft <= 2);
-  // 作り置きは「🍱肉じゃが」のように短く出し、レシピ探しには材料（作り置き以外）を使います
-  const names = [...new Set(urgent.map((p) => `${foodEmoji(p.item.name)}${p.item.name.replace("（作り置き）", "")}`))];
-  const ingredient = urgent.find((p) => !isLeftoverDish(p.item))?.item.name;
-  const next = data.plan ? nextRecipe(data.plan) : null;
-  if (next) {
-    return (
-      <div className="hero mint">
-        <p className="hero-label">次に作るごはん</p>
-        <p className="hero-title">🍳 {next.name}</p>
-        <Link className="btn" href="/suggest">
-          レシピを見る
-        </Link>
-      </div>
-    );
-  }
+  const r = resumeOf(data, today);
+  if (!r) return null;
   return (
-    <div className="hero">
-      <p className="hero-label">{names.length > 0 ? "🔥 早めに使いたい食材" : "今日のごはん、どうしよう？"}</p>
-      {names.length > 0 ? (
-        <p className="hero-title" style={{ fontSize: "1.2rem" }}>
-          {names.slice(0, 4).join("　")}
-          {names.length > 4 && ` ほか${names.length - 4}品`}
-        </p>
-      ) : (
-        <p className="hero-title">使い切れる献立を考えよう</p>
-      )}
-      <Link className="btn" href="/suggest">
-        ✨ 献立を考える
+    <Link className="resume" href={r.href}>
+      <span aria-hidden>🔖</span>
+      <span>
+        <span className="resume-sub">続きから</span>
+        {r.label}
+      </span>
+      <span className="resume-go" aria-hidden>
+        ›
+      </span>
+    </Link>
+  );
+}
+
+/** 献立があるときの「次に作るごはん」。押すと、そのレシピの「作る」画面へ */
+function NextMeal() {
+  const { data, today } = useStore();
+  const next = data.plan ? nextRecipe(data.plan, data.items, today) : null;
+  // 「続きから」で同じレシピを出しているときは、二重に出しません
+  if (!next || resumeOf(data, today)?.href.includes(encodeURIComponent(next.id))) return null;
+  return (
+    <div className="hero mint">
+      <p className="hero-label">次に作るごはん（献立から）</p>
+      <p className="hero-title">🍳 {next.name}</p>
+      <Link className="btn" href={cookHref(next.id)}>
+        レシピを見て作る
       </Link>
-      {ingredient && (
-        <Link className="btn secondary" href={`/recipes?ing=${encodeURIComponent(ingredient)}`} style={{ marginTop: 8 }}>
-          📖 {ingredient}を使うレシピ
-        </Link>
-      )}
     </div>
   );
 }
@@ -402,10 +377,7 @@ function ItemSheet({
       )}
       {error && <p className="error-text">{error}</p>}
 
-      <Link className="btn secondary full" style={{ marginTop: 14 }} href={`/recipes?ing=${encodeURIComponent(item.name)}`}>
-        📖 {item.name}を使うレシピ
-      </Link>
-      <div className="btn-row">
+      <div className="btn-row" style={{ marginTop: 14 }}>
         {!/冷凍/.test(item.memo) && daysLeft >= 0 && (
           <button className="secondary small-btn" onClick={() => onFreeze(item)}>
             🧊 冷凍した

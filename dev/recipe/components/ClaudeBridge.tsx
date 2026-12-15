@@ -6,12 +6,14 @@
 //   ① ボタン1つで「依頼文をコピー」と「Claudeを開く」を同時に行う
 //   ② Claude アプリで貼り付けて送信 → 返答をコピー
 //   ③ このアプリに戻って「貼り付けて読み取る」を押す
+// nextBar を付けると、①と③を画面の下の大きなボタンにも出します（コピー前は①、コピー後は③）。
 //
 // コピーや貼り付けのボタンが使えない環境（古いブラウザ、鍵マークのない http のページなど）でも
 // 手でコピー・貼り付けできるよう、文字の欄も用意しています。
 // ============================================================
 
 import { useState, type ReactNode } from "react";
+import { NextBar } from "./Flow";
 
 /** Claude の新しい会話を開くアドレス。iPhone に Claude アプリが入っていれば、アプリで開くことがあります */
 export const CLAUDE_URL = "https://claude.ai/new";
@@ -31,6 +33,8 @@ interface Props {
   onPaste: (text: string) => PasteOutcome;
   /** ②の説明（レシートの写真を添付する、など） */
   sendStep?: ReactNode;
+  /** 画面の下の大きなボタンにも、今やること（コピー／貼り付け）を出すか */
+  nextBar?: boolean;
 }
 
 /** クリップボード（コピーした物の一時置き場）に書き込みます。成功したら true */
@@ -61,7 +65,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function ClaudeBridge({ getPrompt, onPaste, sendStep }: Props) {
+export function ClaudeBridge({ getPrompt, onPaste, sendStep, nextBar }: Props) {
   const [copied, setCopied] = useState(false);
   const [manualPrompt, setManualPrompt] = useState<string | null>(null);
   const [pasteText, setPasteText] = useState("");
@@ -94,14 +98,31 @@ export function ClaudeBridge({ getPrompt, onPaste, sendStep }: Props) {
 
   return (
     <div>
+      {nextBar && (
+        <NextBar
+          note={copied ? "Claudeの返答をコピーしたら、ここを押します" : undefined}
+          actions={
+            copied
+              ? [{ label: "📥 Claudeの返答を貼り付ける", onClick: () => void pasteFromClipboard() }]
+              : [{ label: "📋 コピーしてClaudeを開く", href: CLAUDE_URL, external: true, onClick: () => void copy() }]
+          }
+        />
+      )}
       <ol className="steps-guide">
         <li>
           <strong>依頼文をコピーして、Claudeを開きます</strong>
+          {nextBar ? (
+            <p className="small" style={{ margin: "4px 0" }}>
+              画面の下の大きな「📋 コピーしてClaudeを開く」を押します。
+            </p>
+          ) : null}
           <div className="btn-row">
-            {/* リンクを押すと Claude が開きます。同時に onClick で依頼文をコピーします */}
-            <a className="btn" href={CLAUDE_URL} target="_blank" rel="noopener noreferrer" onClick={() => void copy()}>
-              📋 コピーしてClaudeを開く
-            </a>
+            {/* リンクを押すと Claude が開きます。同時に onClick で依頼文をコピーします（下の大きなボタンと同じ物は出しません） */}
+            {!nextBar && (
+              <a className="btn" href={CLAUDE_URL} target="_blank" rel="noopener noreferrer" onClick={() => void copy()}>
+                📋 コピーしてClaudeを開く
+              </a>
+            )}
             <button className="secondary" onClick={() => void copy()}>
               コピーだけ
             </button>
@@ -134,9 +155,15 @@ export function ClaudeBridge({ getPrompt, onPaste, sendStep }: Props) {
         </li>
         <li>
           <strong>貼り付けて読み取ります</strong>
-          <button className="full" style={{ marginTop: 6 }} onClick={() => void pasteFromClipboard()}>
-            📥 貼り付けて読み取る
-          </button>
+          {nextBar ? (
+            <p className="small" style={{ margin: "4px 0" }}>
+              画面の下の大きな「📥 Claudeの返答を貼り付ける」を押します。
+            </p>
+          ) : (
+            <button className="full" style={{ marginTop: 6 }} onClick={() => void pasteFromClipboard()}>
+              📥 貼り付けて読み取る
+            </button>
+          )}
           {pasteBtnFailed && (
             <p className="small lack">
               ボタンから貼り付けできませんでした（許可されなかったか、使えない環境です）。下の欄を長押しして「ペースト」してください。

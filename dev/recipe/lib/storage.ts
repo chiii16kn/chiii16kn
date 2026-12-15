@@ -10,7 +10,7 @@
 
 import { isDateString, todayString } from "./dates";
 import { newId } from "./ids";
-import type { AppData, FoodEvent, Ingredient, MealRecord, Plan, Recipe, RecipeKind, ShoppingItem } from "./types";
+import type { AppData, FlowState, FlowStep, FoodEvent, Ingredient, MealRecord, Plan, Recipe, RecipeKind, ShoppingItem } from "./types";
 
 /** 引き出しに付ける名札。末尾の v1 はデータの形の版です */
 export const STORAGE_KEY = "recipe-app:v1";
@@ -26,6 +26,7 @@ export function emptyData(): AppData {
     shopping: [],
     saved: [],
     foodLog: [],
+    flow: null,
   };
 }
 
@@ -160,6 +161,21 @@ export function sanitizeData(raw: unknown): AppData {
     // 古い版のデータには無い項目なので、無ければ空のリストにします
     saved: (Array.isArray(raw.saved) ? raw.saved : []).map(cleanRecipe).filter((x): x is Recipe => x !== null),
     foodLog: (Array.isArray(raw.foodLog) ? raw.foodLog : []).map(cleanEvent).filter((x): x is FoodEvent => x !== null),
+    flow: cleanFlow(raw.flow),
+  };
+}
+
+const FLOW_STEPS: FlowStep[] = ["add", "decide", "shop", "cook", "tidy"];
+
+/** 「今の段階」を点検します。おかしければ null（続きは出さない） */
+function cleanFlow(v: unknown): FlowState | null {
+  if (!isObj(v) || !FLOW_STEPS.includes(v.step as FlowStep) || !isDateString(v.on)) return null;
+  return {
+    step: v.step as FlowStep,
+    recipeId: typeof v.recipeId === "string" ? v.recipeId : null,
+    recipeName: typeof v.recipeName === "string" ? v.recipeName : null,
+    itemIds: strList(v.itemIds),
+    on: v.on,
   };
 }
 

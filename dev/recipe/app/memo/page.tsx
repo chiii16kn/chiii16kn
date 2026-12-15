@@ -45,6 +45,7 @@ export default function MemoAdvicePage() {
           </div>
           <div className="card">
             <ClaudeBridge
+          nextBar
               getPrompt={() => buildMemoPrompt(targets, today)}
               onPaste={(text) => {
                 const r = parseMemoResponse(text, targets);

@@ -142,6 +142,25 @@ export interface BuyStat {
   unit: string;
 }
 
+/**
+ * 使う流れの「段階」。
+ * add=食材を入れる / decide=ごはんを決める / shop=買い物 / cook=作る / tidy=余りの整理
+ */
+export type FlowStep = "add" | "decide" | "shop" | "cook" | "tidy";
+
+/** 今どの段階にいるか。途中でアプリを閉じても、ホームから続きに戻れるように保存します */
+export interface FlowState {
+  step: FlowStep;
+  /** 作る予定のレシピ（献立の中の id）。決まっていなければ null */
+  recipeId: string | null;
+  /** レシピの名前（「続きから：○○を作る」の表示用） */
+  recipeName: string | null;
+  /** 余りの整理で確かめる食材（在庫の id） */
+  itemIds: string[];
+  /** この段階になった日。古すぎる続きは出しません */
+  on: DateString;
+}
+
 /** 端末に保存するデータ全体 */
 export interface AppData {
   /** データの形の版。将来形を変えたときに古いデータを直すために使います */
@@ -157,4 +176,6 @@ export interface AppData {
   saved: Recipe[];
   /** 食材の行方の記録（新しい物ほど後ろ。最新の500件まで） */
   foodLog: FoodEvent[];
+  /** 今の段階（流れの途中でなければ null） */
+  flow: FlowState | null;
 }

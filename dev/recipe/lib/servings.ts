@@ -7,6 +7,18 @@
 import { diffDays } from "./dates";
 import type { DateString, Plan, Recipe, RecipeIngredient, Settings } from "./types";
 
+/**
+ * 「何人分で作るか」の設定を画面に出すか。
+ * 指示書（一人暮らし）にない機能のため、2026-12-15 に隠しました。false の間は、いつも1人分です。
+ * 戻すときは true にして、設定画面の「何人分」を出し直します。
+ */
+export const SERVINGS_VISIBLE = false;
+
+/** 献立・依頼文に使う人数。設定を隠している間は、前に2人分にしていても1人分にします */
+export function activeServings(settings: Pick<Settings, "servings"> | undefined): number {
+  return SERVINGS_VISIBLE ? servingsOf(settings) : 1;
+}
+
 /** 設定の人数（1〜6、なければ1） */
 export function servingsOf(settings: Pick<Settings, "servings"> | undefined): number {
   const n = settings?.servings;

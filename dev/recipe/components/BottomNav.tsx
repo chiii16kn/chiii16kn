@@ -1,18 +1,17 @@
 "use client";
-// 画面下のメニューです（5つ）。今いる画面を、やさしい色の背景で示します。
-// 「追加」「レシート」「メモの相談」は冷蔵庫から開く画面なので、そのときは「冷蔵庫」を光らせます。
-// 「設定」は「記録」から開くので、そのときは「記録」を光らせます。
+// 画面下のメニューです（3つ）。今いる画面を、やさしい色の背景で示します。
+// 使う流れ（食材を入れる → 決める → 作る → 整理）は、各画面の下の「次へ」ボタンで進むので、
+// メニューは「ホーム」「買い物リスト」「設定」だけにしています（迷わないように）。
+// 流れの途中の画面（追加・決める・作るなど）にいるときは「ホーム」を光らせます。
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStore } from "./StoreProvider";
 
 const TABS = [
-  { href: "/", icon: "🧊", label: "冷蔵庫", also: ["/add", "/receipt", "/memo"] },
-  { href: "/suggest", icon: "🍳", label: "献立", also: [] },
-  { href: "/recipes", icon: "📖", label: "レシピ", also: [] },
-  { href: "/shopping", icon: "🛒", label: "買い物", also: [] },
-  { href: "/records", icon: "🏅", label: "記録", also: ["/settings"] },
+  { href: "/", icon: "🧊", label: "ホーム", also: ["/add", "/receipt", "/memo", "/suggest", "/cook"] },
+  { href: "/shopping", icon: "🛒", label: "買い物リスト", also: [] },
+  { href: "/settings", icon: "⚙️", label: "設定", also: [] },
 ];
 
 export function BottomNav() {
