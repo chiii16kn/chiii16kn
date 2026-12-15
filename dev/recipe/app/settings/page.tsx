@@ -11,6 +11,7 @@ import { servingsOf, SERVINGS_VISIBLE } from "@/lib/servings";
 import { formatShort } from "@/lib/dates";
 import { useRef, useState } from "react";
 import { useStore } from "@/components/StoreProvider";
+import { SyncSection } from "@/components/SyncSection";
 import { PageHeader } from "@/components/PageHeader";
 import { exportData, importData, emptyData } from "@/lib/storage";
 import { includesIngredient } from "@/lib/normalize";
@@ -114,6 +115,9 @@ export default function SettingsPage() {
       <p className="muted small">提案から外します。</p>
       <TagEditor list={data.settings.dislikes} onChange={(l) => setList("dislikes", l)} placeholder="例：セロリ" />
 
+      <h2>他の端末と同期</h2>
+      <SyncSection />
+
       <h2>バックアップ</h2>
       <div className="card">
         <p className="small">
@@ -171,7 +175,7 @@ export default function SettingsPage() {
 
       <h2>このアプリについて</h2>
       <div className="card small">
-        <p>・登録やログインはありません。データはこの端末の中だけに保存され、外に送られません。</p>
+        <p>・登録やログインはありません。データはこの端末の中に保存されます。「他の端末と同期」を使ったときだけ、暗号化したデータが保存先に預けられます（保存先には中身が読めません）。</p>
         <p>・Claudeとのやり取りは、コピーと貼り付けで行います（有料のAPIは使いません）。</p>
         <p>・期限は目安です。食べられるかの最終判断は、実物を確かめてご自身でしてください。</p>
       </div>

@@ -43,6 +43,7 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // 外のサイト（クックパッド等）には手を出さない
+  if (url.pathname.startsWith("/api/")) return; // 同期の通信は保存せず、いつも最新を取りに行く
 
   if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(
