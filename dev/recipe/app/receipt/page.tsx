@@ -10,7 +10,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/components/StoreProvider";
 import { PageHeader } from "@/components/PageHeader";
-import { FlowSteps, NextBar } from "@/components/Flow";
+import { FlowSteps, NextBar, revealAlert } from "@/components/Flow";
 import { ClaudeBridge } from "@/components/ClaudeBridge";
 import { buildReceiptPrompt, parseReceiptResponse, rowToItemInput, type ReceiptRow } from "@/lib/receipt";
 import { createItem } from "@/lib/inventory";
@@ -32,11 +32,16 @@ export default function ReceiptPage() {
 
   function register() {
     if (!rows) return;
-    if (!isDateString(date)) return setError("買った日を入れてください");
+    // 下のボタンで登録するので、エラーの文は画面の見える所まで動かして見せます
+    const fail = (msg: string) => {
+      setError(msg);
+      revealAlert();
+    };
+    if (!isDateString(date)) return fail("買った日を入れてください");
     const chosen = rows.filter((r) => r.include);
-    if (chosen.length === 0) return setError("登録する食材にチェックを付けてください");
+    if (chosen.length === 0) return fail("登録する食材にチェックを付けてください");
     const bad = chosen.find((r) => rowToItemInput(r) === null);
-    if (bad) return setError(`「${bad.name || bad.raw || "名前なし"}」の食材名と量を入れるか、チェックを外してください`);
+    if (bad) return fail(`「${bad.name || bad.raw || "名前なし"}」の食材名と量を入れるか、チェックを外してください`);
     setError(null);
     update((d) => {
       let next = d;
@@ -86,7 +91,7 @@ export default function ReceiptPage() {
         ))}
 
         {error && (
-          <p className="error-text" role="alert">
+          <p className="error-text" role="alert" data-alert>
             {error}
           </p>
         )}

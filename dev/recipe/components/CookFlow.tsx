@@ -8,7 +8,7 @@
 
 import { useState } from "react";
 import { useStore } from "./StoreProvider";
-import { NextBar } from "./Flow";
+import { NextBar, revealAlert } from "./Flow";
 import { Sheet } from "./Sheet";
 import { fmtAmount } from "@/lib/amount";
 import { applyCook, applyTidy, draftUsages, type TidyEdit } from "@/lib/cook";
@@ -37,7 +37,8 @@ export function CookConfirm({
     const parsed = rows.map((r) => ({ itemId: r.itemId, amount: r.amount.trim() === "" ? null : Number(r.amount) }));
     const bad = parsed.findIndex((p) => p.itemId !== null && (p.amount === null || !Number.isFinite(p.amount) || p.amount < 0));
     if (bad >= 0) {
-      return setError(`「${drafts[bad].ingredient.name}」の使った量を数で入れてください（使わなかったら 0）`);
+      setError(`「${drafts[bad].ingredient.name}」の使った量を数で入れてください（使わなかったら 0）`);
+      return revealAlert();
     }
     setError(null);
     // 先に結果を計算しておき、同じ結果でデータを書き換えます（整理する食材を次の段階でも使うため）
@@ -106,7 +107,7 @@ export function CookConfirm({
         );
       })}
       {error && (
-        <p className="error-text" role="alert">
+        <p className="error-text" role="alert" data-alert>
           {error}
         </p>
       )}
@@ -131,7 +132,10 @@ export function TidyStep({ itemIds, onDone }: { itemIds: string[]; onDone: () =>
   function save() {
     const parsed: TidyEdit[] = edits.map((e) => ({ itemId: e.itemId, amount: Number(e.amount), memo: e.memo, status: e.status }));
     const bad = parsed.findIndex((p, i) => p.status === "keep" && (edits[i].amount.trim() === "" || !Number.isFinite(p.amount) || p.amount < 0));
-    if (bad >= 0) return setError(`「${edits[bad].name}」の残りの量を数で入れてください`);
+    if (bad >= 0) {
+      setError(`「${edits[bad].name}」の残りの量を数で入れてください`);
+      return revealAlert();
+    }
     update((d) => ({ ...d, ...applyTidy(d, parsed, today) }));
     const removed = parsed.filter((p) => p.status !== "keep" || p.amount <= 0).length;
     notify(removed ? `余りを整理しました（${removed}件を冷蔵庫から外しました）` : "余りを整理しました。残りは次のごはんで使いましょう");
@@ -199,7 +203,7 @@ export function TidyStep({ itemIds, onDone }: { itemIds: string[]; onDone: () =>
         </div>
       ))}
       {error && (
-        <p className="error-text" role="alert">
+        <p className="error-text" role="alert" data-alert>
           {error}
         </p>
       )}

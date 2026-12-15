@@ -13,7 +13,7 @@
 // ============================================================
 
 import { useState, type ReactNode } from "react";
-import { NextBar } from "./Flow";
+import { NextBar, revealAlert } from "./Flow";
 
 /** Claude の新しい会話を開くアドレス。iPhone に Claude アプリが入っていれば、アプリで開くことがあります */
 export const CLAUDE_URL = "https://claude.ai/new";
@@ -83,7 +83,10 @@ export function ClaudeBridge({ getPrompt, onPaste, sendStep, nextBar }: Props) {
 
   function read(text: string) {
     setPasteText(text);
-    setOutcome(onPaste(text));
+    const r = onPaste(text);
+    setOutcome(r);
+    // 読み取れなかったときは、理由と直し方の所まで画面を動かします
+    if (!r.ok) revealAlert();
   }
 
   async function pasteFromClipboard() {
@@ -93,6 +96,7 @@ export function ClaudeBridge({ getPrompt, onPaste, sendStep, nextBar }: Props) {
       read(text);
     } catch {
       setPasteBtnFailed(true);
+      revealAlert();
     }
   }
 
@@ -165,7 +169,7 @@ export function ClaudeBridge({ getPrompt, onPaste, sendStep, nextBar }: Props) {
             </button>
           )}
           {pasteBtnFailed && (
-            <p className="small lack">
+            <p className="small lack" role="alert" data-alert>
               ボタンから貼り付けできませんでした（許可されなかったか、使えない環境です）。下の欄を長押しして「ペースト」してください。
             </p>
           )}
@@ -190,7 +194,7 @@ export function ClaudeBridge({ getPrompt, onPaste, sendStep, nextBar }: Props) {
             </button>
           )}
           {outcome && !outcome.ok && (
-            <div className="notice error" role="alert">
+            <div className="notice error" role="alert" data-alert>
               <strong>{outcome.error}</strong>
               {outcome.hint && <p className="small">{outcome.hint}</p>}
             </div>

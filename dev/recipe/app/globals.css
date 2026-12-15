@@ -1760,6 +1760,20 @@ main:has(.next-bar) {
 
 /* 幅の狭いiPhone（SEなど）：見出しと切りかえボタンの文字が折り返さないよう、少し小さく */
 @media (max-width: 360px) {
+  /* 献立の条件（1日〜5日など）が画面の外に隠れないよう、横幅を等分して収めます */
+  .option-row .chip {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 4px;
+  }
+  /* 「買い物は？」は文字が長いので、入りきらなければ2段に */
+  .option-row .chips.wrap-ok {
+    flex-wrap: wrap;
+  }
+  .option-row .chips.wrap-ok .chip {
+    flex: 1 1 auto;
+    padding: 8px 12px;
+  }
   .page-header h1 {
     font-size: 1.35rem;
     white-space: nowrap;

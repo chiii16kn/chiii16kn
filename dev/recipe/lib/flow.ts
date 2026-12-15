@@ -62,7 +62,8 @@ export function stepTarget(
   data: Pick<AppData, "flow" | "plan" | "items">,
   today: DateString,
 ): { href: string | null; why: string } {
-  const f = data.flow;
+  // 3日以上前のしおりは使いません（「続きから」と同じ決まり）
+  const f = data.flow && data.flow.on >= addDays(today, -2) ? data.flow : null;
   switch (step) {
     case "add":
       return { href: "/add", why: "" };
@@ -71,8 +72,10 @@ export function stepTarget(
     case "shop":
       return { href: "/shopping", why: "" };
     case "cook": {
-      // 今進めているレシピ。なければ献立の「次に作るごはん」
-      const r = findPlanRecipe(data.plan, f?.recipeId ?? null) ?? (data.plan ? nextRecipe(data.plan, data.items, today) : null);
+      // 今進めているレシピ（作り終えた物は、整理の途中のときだけ）。なければ献立の「次に作るごはん」
+      const mine = findPlanRecipe(data.plan, f?.recipeId ?? null);
+      const active = mine && (f?.step === "tidy" || !data.plan?.doneRecipeIds.includes(mine.id)) ? mine : null;
+      const r = active ?? (data.plan ? nextRecipe(data.plan, data.items, today) : null);
       return r
         ? { href: cookHref(r.id), why: "" }
         : { href: null, why: "まだ作る料理が決まっていません。②「決める」で献立を作ってください" };

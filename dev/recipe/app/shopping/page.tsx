@@ -54,7 +54,9 @@ export default function ShoppingPage() {
   const list = data.shopping;
   const checked = list.filter((s) => s.checked);
   // 何のための買い物か（献立のレシピから来たとき）
-  const forRecipe = data.flow?.step === "shop" || data.flow?.step === "cook" ? findPlanRecipe(data.plan, data.flow.recipeId) : null;
+  // （作り終えたレシピのための買い物は、もう表示しません）
+  const flowRecipe = data.flow?.step === "shop" || data.flow?.step === "cook" ? findPlanRecipe(data.plan, data.flow.recipeId) : null;
+  const forRecipe = flowRecipe && !data.plan?.doneRecipeIds.includes(flowRecipe.id) ? flowRecipe : null;
 
   function toggle(id: string) {
     update((d) => ({ ...d, shopping: d.shopping.map((s) => (s.id === id ? { ...s, checked: !s.checked } : s)) }));
@@ -110,7 +112,7 @@ export default function ShoppingPage() {
   const nextActions: NextAction[] =
     checked.length > 0
       ? [{ label: `🧊 買った物（${checked.length}件）を冷蔵庫に入れる`, onClick: moveCheckedToStock }]
-      : forRecipe && !data.plan?.doneRecipeIds.includes(forRecipe.id) && (added.length > 0 || unchecked.length === 0)
+      : forRecipe && (added.length > 0 || unchecked.length === 0)
         ? [{ label: `🍳「${forRecipe.name}」を作る`, href: cookHref(forRecipe.id) }]
         : unchecked.length > 0
           ? [{ label: "買った物をタップしてチェック", disabled: true }]
@@ -146,10 +148,14 @@ export default function ShoppingPage() {
       )}
 
       {list.length === 0 ? (
-        <div className="card">
-          <p>買い物リストは空です。</p>
-          <p className="small muted">「ごはんを決める」で献立を決めると、足りない食材をここに入れられます。</p>
-        </div>
+        added.length > 0 ? (
+          <p className="notice info small">✅ リストの物は、全部冷蔵庫に入れました。</p>
+        ) : (
+          <div className="card">
+            <p>買い物リストは空です。</p>
+            <p className="small muted">「ごはんを決める」で献立を決めると、足りない食材をここに入れられます。</p>
+          </div>
+        )
       ) : (
         <>
           {AISLES.map((aisle, ai) => {

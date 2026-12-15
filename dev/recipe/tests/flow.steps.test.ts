@@ -74,6 +74,16 @@ describe("段階の帯の丸を押したときの行き先", () => {
     expect(none.why).toContain("決める");
     expect(stepTarget("cook", { ...base(), plan: { ...plan, doneRecipeIds: [recipe.id] } }, TODAY).href).toBeNull();
   });
+  it("④作る：作り終えたレシピのしおりが残っていても、次のレシピへ（整理の途中なら、作ったレシピへ戻る）", () => {
+    const r2: Recipe = { ...recipe, id: "curry-d2", name: "カレー" };
+    const p2: Plan = { ...plan, days: [{ day: 1, recipes: [recipe] }, { day: 2, recipes: [r2] }], doneRecipeIds: [recipe.id] };
+    expect(stepTarget("cook", withFlow({ ...base(), plan: p2 }, "cook", TODAY, recipe), TODAY).href).toBe(cookHref(r2.id));
+    expect(stepTarget("cook", withFlow({ ...base(), plan: p2 }, "tidy", TODAY, recipe, ["a"]), TODAY).href).toBe(cookHref(recipe.id));
+  });
+  it("3日以上前のしおりは使わない（⑤整理には行かず、④は献立の次のレシピ）", () => {
+    const old = withFlow(base(), "tidy", "2026-12-12", recipe, ["a"]);
+    expect(stepTarget("tidy", old, TODAY).href).toBeNull();
+  });
   it("⑤整理：「作った！」の後だけ整理の画面へ。それ以外は案内だけ", () => {
     expect(stepTarget("tidy", withFlow(base(), "tidy", TODAY, recipe, ["a"]), TODAY).href).toBe(cookHref(recipe.id, "tidy"));
     const no = stepTarget("tidy", withFlow(base(), "cook", TODAY, recipe), TODAY);

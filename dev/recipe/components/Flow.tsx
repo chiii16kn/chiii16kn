@@ -56,6 +56,20 @@ export function FlowSteps({ current }: { current: FlowStep }) {
   );
 }
 
+/**
+ * エラーや注意を、画面の見える所まで動かして見せます。
+ * 決定ボタンは画面の一番下に固定しているので、押したときに出るエラーの文が
+ * 画面の外（下のほう）に出て、「押しても何も起きない」ように見えるのを防ぎます。
+ * 見せたい文には data-alert を付けておきます。
+ */
+export function revealAlert() {
+  // 文が画面に描かれるのを少し待ってから動かします
+  window.setTimeout(() => {
+    const el = document.querySelector("[data-alert]");
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, 60);
+}
+
 /** NextBar に並べるボタン1つ分。href ならリンク、onClick ならボタンになります */
 export interface NextAction {
   label: ReactNode;

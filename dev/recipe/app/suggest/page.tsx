@@ -172,7 +172,7 @@ export default function SuggestPage() {
             </div>
             <div className="option-row" style={{ marginBottom: 0 }}>
               <p>買い物は？</p>
-              <div className="chips">
+              <div className="chips wrap-ok">
                 <button className={`chip ${allowShopping ? "on" : ""}`} onClick={() => setAllowShopping(true)} aria-pressed={allowShopping}>
                   🛒 してもいい
                 </button>
