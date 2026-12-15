@@ -59,7 +59,7 @@ export interface LateIngredient {
 /**
  * 期限に間に合わない材料：まだ作っていないレシピのうち、
  * 使う在庫の「どれも」が、作る予定の日より前に期限になってしまう物
- * （そのレシピのために買い物リストで新しく買う物は除きます）。
+ * （この献立で新しく買う物は除きます。買った物の残りを後の日に使うことがあるため）。
  * 結果は レシピの id → 間に合わない材料 の対応表です。
  */
 export function lateIngredients(plan: Plan, items: Ingredient[], today: DateString): Map<string, LateIngredient[]> {
@@ -74,8 +74,8 @@ export function lateIngredients(plan: Plan, items: Ingredient[], today: DateStri
         if (ing.amount === null) continue;
         const matches = rows.filter((p) => sameIngredient(p.item.name, ing.name));
         if (!matches.length) continue;
-        // このレシピのために新しく買う予定の物（買い物リストにある物）は、間に合わなくても大丈夫
-        if (plan.shopping.some((s) => sameIngredient(s.name, ing.name) && s.forRecipe.split("、").includes(r.name))) continue;
+        // この献立で新しく買う予定の物（前の日のために買った物の残りを使う場合も）は、間に合わなくても大丈夫
+        if (plan.shopping.some((s) => sameIngredient(s.name, ing.name))) continue;
         const latest = matches.reduce((a, b) => (a.expiry.date > b.expiry.date ? a : b));
         if (latest.expiry.date < date && !late.some((x) => sameIngredient(x.name, latest.item.name))) {
           late.push({ name: latest.item.name, expiry: latest.expiry.date });

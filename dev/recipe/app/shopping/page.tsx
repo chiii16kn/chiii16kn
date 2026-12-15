@@ -1,19 +1,21 @@
 "use client";
 // ============================================================
-// 「買い物」画面です。
-// 提案から入れた「買い足す食材」の一覧です。
-// 買った物の行をタップしてチェックし、「冷蔵庫に入れる」を押すと、冷蔵庫に入ります（買った日は今日）。
+// 「買い物」画面です（流れの ③）。
+// 献立から入れた「買い足す食材」の一覧です。
+// 買った物の行をタップしてチェックし、画面の下の「冷蔵庫に入れる」を押すと、冷蔵庫に入ります（買った日は今日）。
+// 入れた物は量を確かめて直せます。そのあと「作る」（④）へ進みます。
 // 小さなチェック箱ではなく、行全体を大きなボタンにして、指で押しやすくしています。
 // ・お店で探しやすいよう、野菜・肉魚…の売り場ごとにまとめます
 // ・量は「買う量」（0.8本 → 1本、よく買う量）で表示し、レシピで使う量は小さく添えます
 // ・冷蔵庫にまだある物は「冷蔵庫にあと◯」と出して、買いすぎを防ぎます
-// ・LINE などに送れる（共有）ボタンと、よく買う物をすぐ足せるボタンがあります
+// ・よく買う物をすぐ足せるボタンがあります
 // ============================================================
 
-import { shareText } from "@/lib/share";
-import Link from "next/link";
 import { useState } from "react";
 import { useStore } from "@/components/StoreProvider";
+import { FlowSteps, NextBar, type NextAction } from "@/components/Flow";
+import { cookHref, findPlanRecipe, withFlow } from "@/lib/flow";
+import { fmtAmount } from "@/lib/amount";
 import { PageHeader } from "@/components/PageHeader";
 import { createItem } from "@/lib/inventory";
 import { addToStore } from "@/lib/actions";
@@ -37,40 +39,52 @@ const aisleOf = (name: string) => {
   return i < 0 ? AISLES.length - 1 : i;
 };
 
-/** 共有・コピー用の文 */
-function listText(list: ShoppingItem[]): string {
-  const lines = list.filter((s) => !s.checked).map((s) => {
-    const a = s.amount !== null ? amountToBuy(s.name, s.amount, s.unit) : null;
-    return `・${s.name}${a ? ` ${a.amount}${a.unit}` : ""}`;
-  });
-  return `🛒 買い物リスト（めぐるごはん）\n${lines.join("\n")}`;
-}
 import { newId } from "@/lib/ids";
 import { foodEmoji } from "@/lib/foodEmoji";
 
 export default function ShoppingPage() {
   const { data, update, ready, today, notify } = useStore();
   const [newName, setNewName] = useState("");
+  // この画面で冷蔵庫に入れた食材（量を確かめて直せるように）
+  const [addedIds, setAddedIds] = useState<string[]>([]);
+  const [addedNames, setAddedNames] = useState<string[]>([]);
 
   if (!ready) return <p className="muted">読み込み中…</p>;
 
   const list = data.shopping;
   const checked = list.filter((s) => s.checked);
+  // 何のための買い物か（献立のレシピから来たとき）
+  const forRecipe = data.flow?.step === "shop" || data.flow?.step === "cook" ? findPlanRecipe(data.plan, data.flow.recipeId) : null;
 
   function toggle(id: string) {
     update((d) => ({ ...d, shopping: d.shopping.map((s) => (s.id === id ? { ...s, checked: !s.checked } : s)) }));
   }
 
   function moveCheckedToStock() {
+    const made = data.shopping
+      .filter((x) => x.checked)
+      .map((s) => {
+        const a = amountToBuy(s.name, s.amount, s.unit);
+        return createItem({ name: s.name, amount: a.amount, unit: a.unit, purchasedOn: today });
+      });
     update((d) => {
       let next = d;
-      for (const s of d.shopping.filter((x) => x.checked)) {
-        const a = amountToBuy(s.name, s.amount, s.unit);
-        next = addToStore(next, createItem({ name: s.name, amount: a.amount, unit: a.unit, purchasedOn: today }));
-      }
-      return { ...next, shopping: next.shopping.filter((x) => !x.checked) };
+      for (const item of made) next = addToStore(next, item);
+      next = { ...next, shopping: next.shopping.filter((x) => !x.checked) };
+      // 献立のレシピのための買い物なら、次は「④作る」。しおりを進めておきます
+      return forRecipe ? withFlow(next, "cook", today, forRecipe) : next;
     });
-    notify(`🧊 ${checked.length} 件を冷蔵庫に入れました。量が違えば冷蔵庫の画面で直せます`);
+    // 同じ食材がすでにあって1つにまとめられた場合も、名前で探せるように覚えておきます
+    setAddedIds(made.map((m) => m.id));
+    setAddedNames(made.map((m) => m.name));
+    notify(`🧊 ${made.length} 件を冷蔵庫に入れました。量が違えば下で直せます`);
+  }
+
+  /** 入れた食材の量を直します（パックの大きさが違ったときなど） */
+  function fixAmount(id: string, text: string) {
+    const n = Number(text);
+    if (!Number.isFinite(n) || n <= 0) return;
+    update((d) => ({ ...d, items: d.items.map((x) => (x.id === id ? { ...x, amount: n } : x)) }));
   }
 
   function addManual(nameArg?: string) {
@@ -82,29 +96,59 @@ export default function ShoppingPage() {
     else notify(`🛒「${name}」をリストに入れました`);
   }
 
-  /** LINE などに送ります。共有の機能が無い端末では、コピーします */
-  async function share() {
-    const r = await shareText(listText(data.shopping));
-    if (r === "copied") notify("📋 リストをコピーしました。LINEなどに貼り付けて送れます");
-    if (r === "error") notify("送れませんでした。もう一度お試しください");
-  }
-
   // よく買う物のうち、リストにも冷蔵庫にも無い物（すぐ足せるボタン用）
   const usual = quickCandidates(data.buyStats, 30)
     .filter((c) => !data.shopping.some((s) => !s.checked && sameIngredient(s.name, c.name)))
     .filter((c) => !data.items.some((x) => x.amount > 0 && sameIngredient(x.name, c.name)))
     .slice(0, 8);
 
+  // この画面で入れた食材（同じ物とまとめられたときは、名前で探します）
+  const added = data.items.filter((x) => addedIds.includes(x.id) || (addedNames.includes(x.name) && x.purchasedOn === today));
+  const unchecked = list.filter((s) => !s.checked);
+
+  // 画面の下の「次へ」：チェックした物があれば冷蔵庫へ。入れ終わったら作る（または決める）へ
+  const nextActions: NextAction[] =
+    checked.length > 0
+      ? [{ label: `🧊 買った物（${checked.length}件）を冷蔵庫に入れる`, onClick: moveCheckedToStock }]
+      : forRecipe && !data.plan?.doneRecipeIds.includes(forRecipe.id) && (added.length > 0 || unchecked.length === 0)
+        ? [{ label: `🍳「${forRecipe.name}」を作る`, href: cookHref(forRecipe.id) }]
+        : unchecked.length > 0
+          ? [{ label: "買った物をタップしてチェック", disabled: true }]
+          : [{ label: "🍳 ごはんを決める", href: "/suggest" }];
+
   return (
     <>
-      <PageHeader icon="🛒" title="買い物リスト" sub="買った物にチェックして、まとめて冷蔵庫へ入れます" />
+      <FlowSteps current={added.length > 0 && checked.length === 0 ? "cook" : "shop"} />
+      <PageHeader icon="🛒" title="買い物リスト" sub="お店で、買った物をタップしてチェック → まとめて冷蔵庫へ入れます" />
+      {forRecipe && <p className="notice info small">🍳「{forRecipe.name}」のための買い物です。</p>}
+
+      {added.length > 0 && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>🧊 冷蔵庫に入れた物（量が違えば直してください）</h3>
+          {added.map((x) => (
+            <div key={x.id} className="grid2" style={{ gridTemplateColumns: "1fr auto", alignItems: "center", marginBottom: 6 }}>
+              <span>
+                {foodEmoji(x.name)} {x.name}
+              </span>
+              <label className="sr-only" htmlFor={`amt-${x.id}`}>
+                {x.name}の量（{x.unit}）
+              </label>
+              <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <input id={`amt-${x.id}`} inputMode="decimal" style={{ width: 80 }} defaultValue={String(x.amount)} onChange={(e) => fixAmount(x.id, e.target.value)} />
+                <span className="small" style={{ whiteSpace: "nowrap" }}>{x.unit}</span>
+              </span>
+            </div>
+          ))}
+          <p className="small muted" style={{ marginBottom: 0 }}>
+            いま：{added.map((x) => `${x.name} ${fmtAmount(x.amount, x.unit)}`).join("・")}
+          </p>
+        </div>
+      )}
+
       {list.length === 0 ? (
         <div className="card">
           <p>買い物リストは空です。</p>
-          <p className="small muted">「献立」画面で、足りない食材をここに入れられます。</p>
-          <Link className="btn secondary" href="/suggest">
-            🍳 献立を見る
-          </Link>
+          <p className="small muted">「ごはんを決める」で献立を決めると、足りない食材をここに入れられます。</p>
         </div>
       ) : (
         <>
@@ -156,14 +200,6 @@ export default function ShoppingPage() {
             );
           })}
           <div className="btn-row">
-            <button disabled={checked.length === 0} onClick={moveCheckedToStock}>
-              {checked.length === 0 ? "買った物をタップしてね" : `🧊 ${checked.length} 件を冷蔵庫に入れる`}
-            </button>
-          </div>
-          <div className="btn-row">
-            <button className="secondary small-btn" onClick={() => void share()}>
-              📤 LINEなどに送る
-            </button>
             <button
               className="danger small-btn"
               onClick={() => {
@@ -177,6 +213,7 @@ export default function ShoppingPage() {
           </div>
         </>
       )}
+      <NextBar actions={nextActions} />
 
       <h2>ほかに買う物</h2>
       <form

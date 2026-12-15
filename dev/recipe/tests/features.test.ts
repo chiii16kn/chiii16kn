@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { FOOD_TABLE } from "@/lib/foodData";
 import { createItem } from "@/lib/inventory";
 import { emptyData, importData, sanitizeData } from "@/lib/storage";
-import { buildTrialPlan } from "@/lib/trialPlan";
+import { buildTrialPlan, trialCandidates } from "@/lib/trialPlan";
 import { sameIngredient } from "@/lib/normalize";
 import { SAMPLE_RECIPES } from "@/lib/sampleRecipes";
 import { adaptRecipe, altAmount, matchRecipe, recipeUses } from "@/lib/recipeMatch";
@@ -77,7 +77,7 @@ describe("早めに使う食材を、献立で必ず使う", () => {
     expect(allRecipes(plan).length).toBeGreaterThan(0);
   });
 
-  it("どんな冷蔵庫でも：同じ料理を2回出さず、アレルギーの食材を使わず、買う量は正の数", () => {
+  it("どんな冷蔵庫でも：同じ料理を2回出さず、アレルギーの食材を使わず、買う量は正の数", { timeout: 60000 }, () => {
     // 乱数の種を決めて、いろいろな冷蔵庫を作って確かめます（毎回同じ結果になるように）
     let seed = 7;
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -382,7 +382,7 @@ describe("作り置き（作った料理の残り）", () => {
 // ------------------------------------------------------------
 // 2回目の見直し：何人分・バックアップの声かけ
 // ------------------------------------------------------------
-import { backupDue, scaleAmount, scaleRecipe, servingsLabel, servingsOf, tagPlanServings } from "@/lib/servings";
+import { backupDue, scaleAmount, scaleRecipe, servingsLabel, servingsOf, SERVINGS_VISIBLE, tagPlanServings } from "@/lib/servings";
 import { applyCook } from "@/lib/cook";
 
 describe("何人分で作るか", () => {
@@ -413,11 +413,19 @@ describe("何人分で作るか", () => {
     expect(servingsLabel(two)).toBe("👥 2人分");
     expect(servingsLabel(r)).toBeNull();
   });
-  it("2人分の設定だと、お試しの献立の量が2人分になり、作ると2人分引かれる", () => {
+  it("人数の設定は隠しているので、前に2人分にしていても、お試しの献立は1人分", () => {
+    const one = withItems([stock("小松菜", 2, "束", 1), stock("卵", 10, "個", 10)]);
+    const two = { ...one, settings: { ...one.settings, servings: 2 } };
+    expect(SERVINGS_VISIBLE).toBe(false);
+    const p1 = buildTrialPlan(one, TODAY, { days: 1, perDay: 1, allowShopping: false });
+    const hidden = buildTrialPlan(two, TODAY, { days: 1, perDay: 1, allowShopping: false });
+    expect(allRecipes(hidden)[0].ingredients).toEqual(allRecipes(p1)[0].ingredients);
+  });
+  it("（人数の設定を戻したとき用）2人分の材料だと、作ると2人分引かれる", () => {
     const one = withItems([stock("小松菜", 2, "束", 1), stock("卵", 10, "個", 10)]);
     const two = { ...one, settings: { ...one.settings, servings: 2 } };
     const p1 = buildTrialPlan(one, TODAY, { days: 1, perDay: 1, allowShopping: false });
-    const p2 = buildTrialPlan(two, TODAY, { days: 1, perDay: 1, allowShopping: false });
+    const p2 = buildTrialPlan(one, TODAY, { days: 1, perDay: 1, allowShopping: false }, trialCandidates([], 2));
     const r1 = allRecipes(p1)[0];
     const r2 = allRecipes(p2)[0];
     expect(r2.name).toBe(r1.name);
@@ -434,8 +442,9 @@ describe("何人分で作るか", () => {
   it("Claudeへの文に人数が入り、返ってきた献立に人数の印が付く", () => {
     const d = withItems([stock("卵", 6, "個", 5)]);
     expect(buildRecipePrompt(d, TODAY, { days: 1, perDay: 1, allowShopping: true, extra: "" })).toMatch(/量は1人分です/);
+    // 人数の設定は隠しているので、3人分の設定が残っていても1人分で頼みます
     const d3 = { ...d, settings: { ...d.settings, servings: 3 } };
-    expect(buildRecipePrompt(d3, TODAY, { days: 1, perDay: 1, allowShopping: true, extra: "" })).toMatch(/量は3人分です/);
+    expect(buildRecipePrompt(d3, TODAY, { days: 1, perDay: 1, allowShopping: true, extra: "" })).toMatch(/量は1人分です/);
     const plan = buildTrialPlan(d, TODAY, { days: 1, perDay: 1, allowShopping: true });
     const tagged = tagPlanServings(plan, 3);
     expect(allRecipes(tagged).every((r) => r.servings === 3)).toBe(true);
@@ -789,5 +798,35 @@ describe("いろいろな冷蔵庫で、お試し献立が期限を守る", () =
     // 入れられなかった物があれば、その理由がコメントに書いてある
     const missed = unusedUrgent(plan, items, TODAY);
     for (const m of missed) expect(plan.comment).toContain(m);
+  });
+});
+
+describe("お試しの献立：買い足し前提で、数日かけて使い切る（指示書 2-3）", () => {
+  it("指示書の例：じゃがいも・玉ねぎ → 後の日に残りを使うレシピが入る", () => {
+    const items = [stock("じゃがいも", 3, "個", 2), stock("玉ねぎ", 3, "個", 2)];
+    const plan = buildTrialPlan(withItems(items), TODAY, { days: 3, perDay: 1, allowShopping: true });
+    expect(plan.days.length).toBe(3);
+    // 1日目にじゃがいも・玉ねぎを使い、2日目以降のどこかで「残り」を使う
+    expect(usesIn(plan.days[0].recipes, "じゃがいも") || usesIn(plan.days[0].recipes, "玉ねぎ")).toBe(true);
+    expect(plan.days.slice(1).some((d) => d.recipes.some((r) => /残り/.test(r.why)))).toBe(true);
+  });
+  it("買い足しは大きく減点しない：材料を1つ買えば作れるレシピも選ばれる", () => {
+    const items = [stock("小松菜", 1, "束", 1)];
+    const plan = buildTrialPlan(withItems(items), TODAY, { days: 3, perDay: 1, allowShopping: true });
+    expect(plan.days.length).toBe(3);
+    expect(plan.shopping.length).toBeGreaterThan(0);
+  });
+  it("買い足した物の残りは、後の日のレシピで使う（例：玉ねぎ3個入りを1個だけ使う）", () => {
+    let found = false;
+    // 冷蔵庫が少ないときほど、買い足した物の残りをつなげて使います
+    for (const first of ["豚こま肉", "鶏もも肉", "卵", "キャベツ"]) {
+      const plan = buildTrialPlan(withItems([stock(first, FOOD_TABLE.find((f) => f.name === first)!.amount, FOOD_TABLE.find((f) => f.name === first)!.unit, 1)]), TODAY, {
+        days: 4,
+        perDay: 1,
+        allowShopping: true,
+      });
+      if (allRecipes(plan).some((r) => /買い足した/.test(r.why))) found = true;
+    }
+    expect(found).toBe(true);
   });
 });

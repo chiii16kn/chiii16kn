@@ -7,7 +7,7 @@
 // ============================================================
 
 import { DEMO_BACKUP_KEY } from "@/lib/demo";
-import { servingsOf } from "@/lib/servings";
+import { servingsOf, SERVINGS_VISIBLE } from "@/lib/servings";
 import { formatShort } from "@/lib/dates";
 import { useRef, useState } from "react";
 import { useStore } from "@/components/StoreProvider";
@@ -91,15 +91,20 @@ export default function SettingsPage() {
     <>
       <PageHeader icon="⚙️" title="設定" sub="苦手な食材・アレルギーと、データのバックアップ" />
 
-      <h2>何人分で作る？</h2>
-      <p className="muted small">レシピの材料の量と、「作った」で冷蔵庫から引く量が、この人数分になります。</p>
-      <div className="segmented" role="group" aria-label="何人分">
-        {[1, 2, 3, 4].map((n) => (
-          <button key={n} type="button" className={servingsOf(data.settings) === n ? "on" : ""} aria-pressed={servingsOf(data.settings) === n} onClick={() => setServings(n)}>
-            {n}人
-          </button>
-        ))}
-      </div>
+      {/* 「何人分で作る？」は指示書（一人暮らし）にないため隠しています（SERVINGS_VISIBLE を true にすると出ます） */}
+      {SERVINGS_VISIBLE && (
+        <>
+          <h2>何人分で作る？</h2>
+          <p className="muted small">レシピの材料の量と、「作った」で冷蔵庫から引く量が、この人数分になります。</p>
+          <div className="segmented" role="group" aria-label="何人分">
+            {[1, 2, 3, 4].map((n) => (
+              <button key={n} type="button" className={servingsOf(data.settings) === n ? "on" : ""} aria-pressed={servingsOf(data.settings) === n} onClick={() => setServings(n)}>
+                {n}人
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       <h2>アレルギーの食材</h2>
       <p className="muted small">提案から必ず外します。Claudeへの依頼文にも「絶対に使わない」と書きます。</p>

@@ -22,11 +22,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   // 画面の端（ノッチやホームバーの部分）まで使い、余白は CSS で調整します
   viewportFit: "cover",
-  // 画面の上の帯の色（ダークモードのときは暗い色）
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fff8f0" },
-    { media: "(prefers-color-scheme: dark)", color: "#1d1916" },
-  ],
+  // 画面の上の帯の色（ダークモードは隠しているので、いつもクリーム色）
+  themeColor: "#fff8f0",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
