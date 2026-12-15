@@ -7,22 +7,51 @@
 // ============================================================
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { STEPS } from "@/lib/flow";
+import { useStore } from "@/components/StoreProvider";
+import { STEPS, stepTarget } from "@/lib/flow";
 import type { FlowStep } from "@/lib/types";
 
+/**
+ * 画面の上の「段階の帯」。丸を押すと、その段階の画面へ移れます。
+ * 例：③買い物の画面で ②「決める」を押すと、献立の画面に戻れます。
+ * まだ行けない段階（献立がないのに「作る」など）を押したときは、何をすればいいかをお知らせで出します。
+ */
 export function FlowSteps({ current }: { current: FlowStep }) {
+  const { data, today, notify } = useStore();
+  const pathname = usePathname();
   const at = STEPS.findIndex((s) => s.step === current);
   return (
-    <ol className="flow-steps" aria-label={`今の段階：${STEPS[at].label}（${at + 1}/${STEPS.length}）`}>
-      {STEPS.map((s, i) => (
-        <li key={s.step} className={i === at ? "now" : i < at ? "past" : ""} aria-current={i === at ? "step" : undefined}>
-          <span className="flow-num" aria-hidden>
-            {i < at ? "✓" : i + 1}
-          </span>
-          <span className="flow-label">{s.label}</span>
-        </li>
-      ))}
+    <ol className="flow-steps" aria-label={`今の段階：${STEPS[at].label}（${at + 1}/${STEPS.length}）。押すとその段階へ移れます`}>
+      {STEPS.map((s, i) => {
+        const inner = (
+          <>
+            <span className="flow-num" aria-hidden>
+              {i < at ? "✓" : i + 1}
+            </span>
+            <span className="flow-label">{s.label}</span>
+          </>
+        );
+        const target = stepTarget(s.step, data, today);
+        // 今いる画面そのものの丸は、押しても何も変わらないので、ただの表示にします
+        const here = i === at && target.href !== null && target.href.split("?")[0] === pathname;
+        return (
+          <li key={s.step} className={i === at ? "now" : i < at ? "past" : ""} aria-current={i === at ? "step" : undefined}>
+            {here ? (
+              <span className="flow-step-link">{inner}</span>
+            ) : target.href ? (
+              <Link className="flow-step-link" href={target.href} aria-label={`${i + 1} ${s.label}へ移る`}>
+                {inner}
+              </Link>
+            ) : (
+              <button type="button" className="flow-step-link" aria-label={`${i + 1} ${s.label}`} onClick={() => notify(target.why)}>
+                {inner}
+              </button>
+            )}
+          </li>
+        );
+      })}
     </ol>
   );
 }

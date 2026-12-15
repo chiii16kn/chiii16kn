@@ -15,7 +15,7 @@ import { useStore } from "@/components/StoreProvider";
 import { FlowSteps, NextBar } from "@/components/Flow";
 import { CookConfirm, TidyStep } from "@/components/CookFlow";
 import { Disclaimer } from "@/components/Disclaimer";
-import { endFlow, findPlanRecipe, withFlow } from "@/lib/flow";
+import { cookHref, endFlow, findPlanRecipe, withFlow } from "@/lib/flow";
 import { isUntracked, mergeShopping, missingForRecipe } from "@/lib/planUtils";
 import { fmtAmount } from "@/lib/amount";
 import { foodEmoji } from "@/lib/foodEmoji";
@@ -25,9 +25,18 @@ export default function CookPage() {
   // useSearchParams（アドレスの ?id=… を読む）を使う画面は、Suspense で包む決まりです
   return (
     <Suspense fallback={<p className="muted">読み込み中…</p>}>
-      <Cook />
+      <CookByAddress />
     </Suspense>
   );
+}
+
+/**
+ * 段階の帯で「作る」⇔「整理」を押すと、同じ画面のままアドレスだけが変わります。
+ * key にアドレスを渡して、アドレスが変わったら画面を最初から作り直し、押した段階を表示します。
+ */
+function CookByAddress() {
+  const params = useSearchParams();
+  return <Cook key={params.toString()} />;
 }
 
 type Stage = "view" | "confirm" | "tidy";
@@ -103,6 +112,8 @@ function Cook() {
             update((d) => withFlow(d, "tidy", today, recipe, touched));
             setTidyIds(touched);
             setStage("tidy");
+            // アドレスも「整理」にしておくと、段階の帯から「作る」に戻ったり、また「整理」に来たりできます
+            router.replace(cookHref(recipe.id, "tidy"));
             window.scrollTo({ top: 0 });
           }}
         />

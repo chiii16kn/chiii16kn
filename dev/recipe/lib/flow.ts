@@ -9,6 +9,7 @@
 // ============================================================
 
 import { addDays } from "./dates";
+import { nextRecipe } from "./planUtils";
 import type { AppData, DateString, FlowState, FlowStep, Plan, Recipe } from "./types";
 
 /** 段階の帯に出す順番と名前（狭いiPhoneでも1行に収まるよう短く） */
@@ -50,6 +51,37 @@ export function findPlanRecipe(plan: Plan | null, id: string | null): Recipe | n
 /** 「作る」画面のアドレス */
 export function cookHref(recipeId: string, step?: "tidy"): string {
   return `/cook?id=${encodeURIComponent(recipeId)}${step ? `&step=${step}` : ""}`;
+}
+
+/**
+ * 段階の帯の丸を押したときの行き先。
+ * 行けないとき（献立がないのに「作る」など）は href を null にして、何をすればいいかを why に入れます。
+ */
+export function stepTarget(
+  step: FlowStep,
+  data: Pick<AppData, "flow" | "plan" | "items">,
+  today: DateString,
+): { href: string | null; why: string } {
+  const f = data.flow;
+  switch (step) {
+    case "add":
+      return { href: "/add", why: "" };
+    case "decide":
+      return { href: "/suggest", why: "" };
+    case "shop":
+      return { href: "/shopping", why: "" };
+    case "cook": {
+      // 今進めているレシピ。なければ献立の「次に作るごはん」
+      const r = findPlanRecipe(data.plan, f?.recipeId ?? null) ?? (data.plan ? nextRecipe(data.plan, data.items, today) : null);
+      return r
+        ? { href: cookHref(r.id), why: "" }
+        : { href: null, why: "まだ作る料理が決まっていません。②「決める」で献立を作ってください" };
+    }
+    case "tidy":
+      return f?.step === "tidy" && f.recipeId
+        ? { href: cookHref(f.recipeId, "tidy"), why: "" }
+        : { href: null, why: "余りの整理は、料理を作って「作った！」を押した後にできます" };
+  }
 }
 
 export interface Resume {

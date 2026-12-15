@@ -1770,3 +1770,48 @@ main:has(.next-bar) {
     white-space: nowrap;
   }
 }
+
+/* 段階の帯の丸は押せる（その段階の画面へ移る）。押せると分かるよう、触れると丸が縁取られ、押すと少し沈む */
+.flow-step-link,
+button.flow-step-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  font-size: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+span.flow-step-link {
+  cursor: default;
+}
+a.flow-step-link:hover .flow-num,
+button.flow-step-link:hover .flow-num {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+a.flow-step-link:active .flow-num,
+button.flow-step-link:active .flow-num {
+  transform: scale(0.88);
+}
+button.flow-step-link:active {
+  transform: none;
+}
+.flow-step-link:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+.flow-num {
+  transition: transform 0.08s, box-shadow 0.12s;
+}
